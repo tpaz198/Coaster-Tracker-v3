@@ -1,0 +1,199 @@
+// js/state.js — Shared Application State & Utilities
+window.ChartJS = window.Chart;
+window.masterCoasters = window.masterCoasters || {};
+window.originalMasterCoasters = window.originalMasterCoasters || {};
+window.userProfile = window.userProfile || {};
+window.parksMetadata = window.parksMetadata || {};
+window.ACTUAL_CURRENT_YEAR = new Date().getFullYear().toString();
+window.currentYearStr = window.ACTUAL_CURRENT_YEAR;
+window.hasUnsavedChanges = false;
+window.dragHideTimeout = null;
+window.activeAutocomplete = [];
+
+const COLUMN_KEY_MAP = {
+    'Ride': 'name',
+    'Park': 'park',
+    'Manufacturer': 'manufacturer',
+    'Category': 'category',
+    'Type': 'type',
+    'Opening Year': 'openingYear',
+    'Last Ride': 'lastRide',
+    'Status': 'status',
+    'New Credit': 'newCredit',
+    'Weighted Ranking': 'weightedRanking',
+    'Comments': 'comments',
+    'Rating': 'rating',
+    'Ranking': 'ranking'
+};
+
+const AppState = {
+    coasters: [],
+    filtered: [],
+    editing: null,
+    chartLimit: 5,
+    sort: [],
+    activeTab: 'credits',
+    dirtyTabs: new Set(['credits', 'rankings', 'parks', 'statistics', 'spreadsheet']),
+    columns: {
+        'Ride': true,
+        'Park': true,
+        'Manufacturer': true,
+        'Category': true,
+        'Type': true,
+        'Opening Year': true,
+        'Last Ride': true,
+        'Status': true,
+        'New Credit': true,
+        'Weighted Ranking': false,
+        'Comments': false,
+        'Rating': true,
+        'Ranking': true
+    }
+};
+
+const Utils = {
+    escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    },
+    getElement(id) { return document.getElementById(id); },
+    getElements(selector) { return document.querySelectorAll(selector); },
+    getCSSVariable(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); },
+    getChartFontSizes() {
+        const w = window.innerWidth;
+        if (w <= 768) {
+            return { title: 22, axisTitle: 18, ticks: 15, xTicksBar: 12, legend: 13, tooltipTitle: 18, tooltipBody: 16 };
+        } else if (w >= 1600) {
+            return { title: 34, axisTitle: 26, ticks: 22, xTicksBar: 21, legend: 22, tooltipTitle: 22, tooltipBody: 20 };
+        }
+        return { title: 28, axisTitle: 22, ticks: 18, xTicksBar: 18, legend: 18, tooltipTitle: 20, tooltipBody: 18 };
+    },
+    getRatingColor(rating) {
+        const r = Math.max(1, Math.min(10, rating));
+        let red, green, blue;
+        if (r <= 5.5) {
+            const p = (r - 1) / (5.5 - 1);
+            red = 220;
+            green = Math.round(38 + (194 * p));
+            blue = Math.round(38 + (12 * p));
+        } else {
+            const p = (r - 5.5) / (10 - 5.5);
+            red = Math.round(232 - (216 * p));
+            green = Math.round(232 - (47 * p));
+            blue = Math.round(50 + (79 * p));
+        }
+        return `rgb(${red}, ${green}, ${blue})`;
+    },
+    truncateLabel(label, maxLength = 15) {
+        if (!label || label.length <= maxLength) return label;
+        return label.substring(0, maxLength) + '...';
+    },
+    wrapLabel(label, maxLength = 15) {
+        if (!label || label.length <= maxLength) return label;
+        const words = label.split(' ');
+        const lines = [];
+        let current = '';
+        for (const word of words) {
+            if (current && (current.length + 1 + word.length) > maxLength) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = current ? current + ' ' + word : word;
+            }
+        }
+        if (current) lines.push(current);
+        return lines;
+    },
+    buildFilterTitle(limit, statusId, parkId, mfrId, catId, typeId, actualCount = null) {
+        const parts = [];
+        const status = this.getElement(statusId).value;
+        const park   = this.getElement(parkId).value;
+        const mfr    = this.getElement(mfrId).value;
+        const cat    = this.getElement(catId).value;
+        const type   = this.getElement(typeId).value;
+        if (status) parts.push(status);
+        if (park)   parts.push(park);
+        if (mfr)    parts.push(mfr);
+        if (cat)    parts.push(cleanCoasterLabel(cat, 'category'));
+        if (type)   parts.push(cleanCoasterLabel(type, 'type'));
+        
+        const displayCount = (actualCount !== null && actualCount < limit) ? actualCount : limit;
+        if (parts.length === 0) return `Top ${displayCount} Coasters`;
+        return `Top ${displayCount} ${parts.join(' ')} Coasters`;
+    },
+    parseRating(value) { return parseFloat(value) || 0; }
+};
+
+const DOM = {
+    populateSelect(selectId, options, placeholder = 'Select...') {
+        const select = typeof selectId === 'string' ? Utils.getElement(selectId) : selectId;
+        if (!select) return;
+        select.innerHTML = `<option value="">${placeholder}</option>`;
+        options.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt;
+            option.textContent = opt;
+            select.appendChild(option);
+        });
+    },
+    populateSelectByFrequency(selectId, field, placeholder = 'All') {
+        const select = Utils.getElement(selectId);
+        if (!select) return;
+        const key = COLUMN_KEY_MAP[field] || field;
+        const frequency = {};
+        AppState.coasters.forEach(coaster => {
+            const value = coaster[key];
+            if (value) frequency[value] = (frequency[value] || 0) + 1;
+        });
+        const sorted = Object.keys(frequency).sort((a, b) => frequency[b] - frequency[a]);
+        select.innerHTML = `<option value="">${placeholder}</option>`;
+        sorted.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt;
+            const displayLabel = cleanCoasterLabel(opt, key);
+            option.textContent = `${displayLabel} (${frequency[opt]})`;
+            select.appendChild(option);
+        });
+    },
+    populateYearSelect(selectId, start, end, descending = true) {
+        const select = typeof selectId === 'string' ? Utils.getElement(selectId) : selectId;
+        if (!select) return;
+        select.innerHTML = '<option value="">Select Year</option>';
+        const years = descending ? Array.from({ length: end - start + 1 }, (_, i) => end - i) : Array.from({ length: end - start + 1 }, (_, i) => start + i);
+        years.forEach(year => {
+            const option = document.createElement('option');
+            option.value = year.toString();
+            option.textContent = year.toString();
+            select.appendChild(option);
+        });
+    },
+    populateRatingSelect(selectId) {
+        const select = typeof selectId === 'string' ? Utils.getElement(selectId) : selectId;
+        if (!select) return;
+        select.innerHTML = '<option value="">Select Rating</option>';
+        for (let rating = 1; rating <= 10; rating += 0.25) {
+            const option = document.createElement('option');
+            option.value = rating.toFixed(2);
+            option.textContent = rating.toFixed(2);
+            select.appendChild(option);
+        }
+    },
+    populateRankingSelect(selectId) {
+        const select = typeof selectId === 'string' ? Utils.getElement(selectId) : selectId;
+        if (!select) return;
+        select.innerHTML = '<option value="">Not Ranked</option>';
+        const rankedCount = AppState.coasters.filter(c => c.ranking > 0).length;
+        const maxRank = Math.max(125, rankedCount + 1);
+        for (let rank = 1; rank <= maxRank; rank++) {
+            const option = document.createElement('option');
+            option.value = rank.toString();
+            option.textContent = rank.toString();
+            select.appendChild(option);
+        }
+    }
+};
+
+Object.assign(window, { COLUMN_KEY_MAP, AppState, Utils, DOM });
+export { COLUMN_KEY_MAP, AppState, Utils, DOM };

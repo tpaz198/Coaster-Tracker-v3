@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mobile-drag-drop@3.0.0-rc.0/default.css">
+    <script src="https://cdn.jsdelivr.net/npm/mobile-drag-drop@3.0.0-rc.0/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mobile-drag-drop@3.0.0-rc.0/scroll-behaviour.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+    <title>Thomas XL-200's Coaster Credit Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=Racing+Sans+One&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/tokens.css">
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+    <!-- Main App Content -->
+    <div class="app-content" id="appContent">
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1>Thomas XL-200's Coaster Credit Tracker</h1>
+                <div class="header-right">
+                    <div class="year-selector">
+                        <label for="yearSelect">Year:</label>
+                        <select id="yearSelect">
+                            <option value="2026" selected>2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                            <option value="2023">2023</option>
+                            <option value="2022">2022</option>
+                            <option value="2021">2021</option>
+                        </select>
+                    </div>
+                    <div class="data-transfer">
+                        <button class="data-transfer-btn" id="exportDataBtn" title="Export your changes as a JSON file" style="position: relative;">
+                            📤 Export
+                            <span class="unsaved-badge" id="unsavedBadge"></span>
+                        </button>
+                        <button class="data-transfer-btn" id="importDataBtn" title="Import changes from a JSON file">📥 Import</button>
+                        <input type="file" id="importDataFile" accept=".json" style="display:none;">
+                    </div>
+                    <div class="stats-box">
+                        <div class="credit-count" id="creditCount">0 Credits</div>
+                        <div class="average-rating" id="averageRating">Avg: —</div>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-nav">
+                <button class="tab-btn active" data-tab="credits">🎢 Credits</button>
+                <button class="tab-btn" data-tab="rankings">🏆 Rankings</button>
+                <button class="tab-btn" data-tab="parks">🗺️ Parks</button>
+                <button class="tab-btn" data-tab="statistics">📊 Stats</button>
+                <button class="tab-btn" data-tab="spreadsheet">📋 Table</button>
+            </div>
+        </header>
+
+        <div class="tab-content" id="creditsTab" style="display: block;">
+            <div class="controls">
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="Search by ride name, park, or manufacturer...">
+                </div>
+                <button class="btn btn-primary" id="addCoasterBtn">+ Add Credit</button>
+                <button class="btn btn-secondary" id="filterToggle">Filters</button>
+            </div>
+
+            <div class="filters" id="filterPanel">
+                <div class="filter-group">
+                    <label>Park</label>
+                    <select id="filterPark">
+                        <option value="">All Parks</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Manufacturer</label>
+                    <select id="filterManufacturer">
+                        <option value="">All Manufacturers</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Category</label>
+                    <select id="filterCategory">
+                        <option value="">All Categories</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Type</label>
+                    <select id="filterType">
+                        <option value="">All Types</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="filterStatus">
+                        <option value="">All Statuses</option>
+                        <option value="Operating">Operating</option>
+                        <option value="SBNO">SBNO</option>
+                        <option value="Defunct">Defunct</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Minimum Rating</label>
+                    <select id="filterRating">
+                        <option value="">Any Rating</option>
+                        <option value="9">9.0+</option>
+                        <option value="8">8.0+</option>
+                        <option value="7">7.0+</option>
+                        <option value="6">6.0+</option>
+                        <option value="5">5.0+</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="coaster-grid" id="coasterGrid"></div>
+            <div class="no-results" id="noResults" style="display: none;">
+                No coasters found matching your criteria.
+            </div>
+        </div>
+
+        <div class="tab-content hidden" id="rankingsTab">
+            <div class="rankings-container" id="rankingsList"></div>
+            <div class="no-results" id="noRankings" style="display: none;">
+                No ranked coasters found for this year.
+            </div>
+        </div>
+
+        <div class="tab-content hidden" id="parksTab">
+            <div class="parks-map-card" id="parksMapCard">
+                <div class="parks-map-toolbar">
+                    <div class="parks-map-toolbar-group">
+                        <span class="parks-toggle-label">View</span>
+                        <div class="parks-pill-group">
+                            <button class="parks-pill-btn active" data-map-region="all">NA &amp; Europe</button>
+                            <button class="parks-pill-btn" data-map-region="na">North America</button>
+                            <button class="parks-pill-btn" data-map-region="neus">Northeast US</button>
+                            <button class="parks-pill-btn" data-map-region="eu">Europe</button>
+                        </div>
+                    </div>
+                    <div class="parks-map-toolbar-group">
+                        <span class="parks-toggle-label">Pins</span>
+                        <div class="parks-pill-group">
+                            <button class="parks-pill-btn active" data-pin-mode="blue">Sky Blue</button>
+                            <button class="parks-pill-btn" data-pin-mode="rating">Avg Rating</button>
+                        </div>
+                        <div class="parks-zoom-controls">
+                            <button class="parks-zoom-btn" id="mapZoomInBtn" title="Zoom in">+</button>
+                            <button class="parks-zoom-btn" id="mapZoomOutBtn" title="Zoom out">−</button>
+                            <button class="parks-zoom-btn" id="mapZoomResetBtn" title="Reset view">↺</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="parks-map-wrap" id="parksMapWrap">
+                    <svg id="parksMapSvg" aria-label="North America and Europe map of visited parks"></svg>
+                    <div class="parks-map-status" id="parksMapStatus"></div>
+                    <div class="parks-map-tooltip" id="parksMapTooltip"></div>
+                    <div class="parks-cluster-popover" id="parksClusterPopover"></div>
+                </div>
+                <div class="parks-summary-bar" id="parksSummaryBar"></div>
+            </div>
+
+            <div class="parks-export-row">
+                <button class="btn btn-secondary" id="downloadParksMapBtn">📥 Download Map</button>
+            </div>
+
+            <div class="parks-grid" id="parksGrid"></div>
+            <div class="no-results" id="noParks" style="display: none;">
+                No parks found for this year.
+            </div>
+        </div>
+
+        <div class="tab-content hidden" id="statisticsTab">
+            <div class="chart-type-toggle">
+                <button class="chart-type-btn" data-stats-level="general">General</button>
+                <button class="chart-type-btn active" data-stats-level="specific">Specific</button>
+            </div>
+
+        <div id="generalStatsView" style="display: none;">
+                <div class="chart-container" style="margin-top: 1rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="generalStatsChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="generalNewCreditsChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="manufacturerBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="newCreditManufacturerBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="parkBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="newCreditParkBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="ageDistributionChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="ratingAgeCorrChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-download-btn-container">
+                    <button class="btn btn-secondary" id="downloadGeneralChart">📥 Download Chart</button>
+                </div>
+            </div>
+
+            <div id="specificStatsView">
+                <div class="chart-type-toggle">
+                    <button class="chart-type-btn active" data-chart-type="comparison">Comparison</button>
+                    <button class="chart-type-btn" data-chart-type="overTime">Over Time</button>
+                </div>
+
+            <!-- Comparison view (existing chart) -->
+            <div id="comparisonView">
+                <div class="stats-mode-toggle">
+                    <div class="chart-type-toggle">
+                        <button class="chart-type-btn active" data-stats-mode="rating">Rating</button>
+                        <button class="chart-type-btn" data-stats-mode="ranking">Ranking</button>
+                    </div>
+                </div>
+                <div id="statsWeightedWrap" style="display:none; margin: 6px 0 2px 0;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:14px; font-family:'Space Grotesk',sans-serif; color:var(--text);">
+                        <input type="checkbox" id="statsWeightedCheck">
+                        Weighted Ranking
+                    </label>
+                </div>
+                <div class="stats-filters">
+                    <div class="filter-group">
+                        <label for="statsPark">Park</label>
+                        <select id="statsPark">
+                            <option value="">All Parks</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="statsManufacturer">Manufacturer</label>
+                        <select id="statsManufacturer">
+                            <option value="">All Manufacturers</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="statsCategory">Category</label>
+                        <select id="statsCategory">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="statsType">Type</label>
+                        <select id="statsType">
+                            <option value="">All Types</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="statsStatus">Status</label>
+                        <select id="statsStatus">
+                            <option value="">All Statuses</option>
+                            <option value="Operating">Operating</option>
+                            <option value="SBNO">SBNO</option>
+                            <option value="Defunct">Defunct</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-controls">
+                    <button class="btn btn-primary chart-limit-btn active" data-limit="5">Top 5</button>
+                    <button class="btn btn-secondary chart-limit-btn" data-limit="10">Top 10</button>
+                    <button class="btn btn-secondary chart-limit-btn" data-limit="15">Top 15</button>
+                </div>
+            <div class="chart-container">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="ratingsChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-download-btn-container">
+                    <button class="btn btn-secondary" id="downloadComparisonChart">📥 Download Chart</button>
+                </div>
+            </div>
+
+            <div id="overTimeView" style="display: none;">
+                <div class="ot-source-toggle">
+                    <div class="chart-type-toggle">
+                        <button class="chart-type-btn" data-ot-source="ride">Ride</button>
+                        <button class="chart-type-btn active" data-ot-source="filters">Filters</button>
+                    </div>
+                </div>
+                <div class="ot-mode-toggle">
+                    <div class="chart-type-toggle">
+                        <button class="chart-type-btn active" data-ot-mode="rating">Rating</button>
+                        <button class="chart-type-btn" data-ot-mode="ranking">Ranking</button>
+                    </div>
+                </div>
+                <div id="otWeightedWrap" style="display:none; margin: 6px 0 2px 0;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:14px; font-family:'Space Grotesk',sans-serif; color:var(--text);">
+                        <input type="checkbox" id="otWeightedCheck">
+                        Weighted Ranking
+                    </label>
+                </div>
+
+                <!-- Ride-search panel (visible by default) -->
+                <div id="otRidePanel" style="display: none;">
+                    <div class="ot-ride-search">
+                        <div class="ot-search-input-wrap">
+                            <input type="text" id="otRideSearch" class="ot-search-input" placeholder="Search for a ride…" autocomplete="off">
+                            <button class="ot-search-clear" id="otRideClear" style="display:none;" title="Clear">✕</button>
+                        </div>
+                        <div class="ot-search-dropdown" id="otRideDropdown"></div>
+                    </div>
+                </div>
+
+                <!-- Filters panel (shown by default) -->
+                <div id="otFiltersPanel">
+                    <div class="stats-filters">
+                        <div class="filter-group">
+                            <label for="otPark">Park</label>
+                            <select id="otPark">
+                                <option value="">All Parks</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="otManufacturer">Manufacturer</label>
+                            <select id="otManufacturer">
+                                <option value="">All Manufacturers</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="otCategory">Category</label>
+                            <select id="otCategory">
+                                <option value="">All Categories</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="otType">Type</label>
+                            <select id="otType">
+                                <option value="">All Types</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="otStatus">Status</label>
+                            <select id="otStatus">
+                                <option value="">All Statuses</option>
+                                <option value="Operating">Operating</option>
+                                <option value="SBNO">SBNO</option>
+                                <option value="Defunct">Defunct</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="chart-controls">
+                        <button class="btn btn-primary ot-chart-limit-btn active" data-limit="5">Top 5</button>
+                        <button class="btn btn-secondary ot-chart-limit-btn" data-limit="10">Top 10</button>
+                        <button class="btn btn-secondary ot-chart-limit-btn" data-limit="15">Top 15</button>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="overTimeChart"></canvas>
+                    </div>
+                </div>
+                <div id="otLegend" class="ot-legend"></div>
+                <div class="chart-download-btn-container">
+                    <button class="btn btn-secondary" id="downloadOverTimeChart">📥 Download Chart</button>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <div class="tab-content hidden" id="spreadsheetTab">
+            <div class="table-controls">
+                <div class="column-toggles" id="columnToggles"></div>
+            </div>
+            <div class="table-refresh-row">
+                <button class="column-toggle" id="tableRefreshBtn" title="Reset table sort order" style="background:var(--accent);color:#fff;">↻ Refresh</button>
+            </div>
+            <div class="table-top-scroll" id="topScrollWrapper">
+                <div class="top-scroll-content" id="topScrollContent"></div>
+            </div>
+            <div class="table-wrapper" id="tableWrapper">
+                <table class="coaster-table">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    <div class="modal" id="addCoasterModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="addModalTitle">Add New Credit</h2>
+                <button class="close-btn" id="closeAddModal">&times;</button>
+            </div>
+            <form id="coasterForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="rideName">Ride Name *</label>
+                        <input type="text" id="rideName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="parkName">Park *</label>
+                        <div class="type-autocomplete">
+                            <input type="text" id="parkName" required autocomplete="off">
+                            <div class="type-autocomplete-dropdown" id="parkDropdown"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="manufacturer">Manufacturer</label>
+                        <div class="type-autocomplete">
+                            <input type="text" id="manufacturer" placeholder="Enter manufacturer" autocomplete="off">
+                            <div class="type-autocomplete-dropdown" id="manufacturerDropdown"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <select id="category"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="type">Type</label>
+                        <div class="type-autocomplete">
+                            <input type="text" id="type" placeholder="Enter coaster type" autocomplete="off">
+                            <div class="type-autocomplete-dropdown" id="typeDropdown"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="openingYear">Opening Year</label>
+                        <select id="openingYear"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="lastRide">Last Ride</label>
+                        <select id="lastRide"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status">
+                            <option value="">Select Status</option>
+                            <option value="Operating">Operating</option>
+                            <option value="SBNO">SBNO</option>
+                            <option value="Defunct">Defunct</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="rating">Rating (1-10)</label>
+                        <select id="rating"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ranking">Ranking (1-120)</label>
+                        <select id="ranking">
+                            <option value="">Not Ranked</option>
+                        </select>
+                    </div>
+                    <div class="form-group full-width">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="newCredit">
+                            <label for="newCredit">New Credit</label>
+                        </div>
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="comments">Comments (350 characters max)</label>
+                        <textarea id="comments" maxlength="350"></textarea>
+                        <div class="char-count" id="charCount">0 / 350</div>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Save Credit</button>
+                    <button type="button" class="btn btn-secondary" id="cancelAddBtn">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    </div>
+
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="detailTitle"></h2>
+                <button class="close-btn" id="closeDetailModal">&times;</button>
+            </div>
+            <div id="detailContent"></div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" id="editCoasterBtn">✏️ Edit Details</button>
+                <button class="btn btn-danger" id="deleteCoasterBtn">🗑️ Delete Credit</button>
+            </div>
+        </div>
+    </div>
+
+        <div class="modal" id="parkDetailModal">
+        <div class="modal-content park-modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title" id="parkDetailTitle"></h2>
+                    <div class="park-location-pills" id="parkDetailLocation"></div>
+                </div>
+                <button class="close-btn" id="closeParkDetailModal">&times;</button>
+            </div>
+            <div id="parkDetailContent"></div>
+        </div>
+    </div>
+
+    <div class="modal" id="commentsModal">
+        <div class="modal-content" style="max-width:600px;">
+            <div class="modal-header">
+                <h2 class="modal-title" id="commentsModalTitle"></h2>
+                <button class="close-btn" id="closeCommentsModal">&times;</button>
+            </div>
+            <div class="comments-modal-body" id="commentsModalBody"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>

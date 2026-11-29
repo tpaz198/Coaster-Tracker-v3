@@ -1,0 +1,349 @@
+import { COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
+import { ChartManager, GeneralStats, Chart, OverTimeChart } from './charts.js';
+
+// js/storage.js — Data Persistence, Year Rollover, Startup Sanitizer & Ranking Normalization
+
+function getLatestActiveYearStr() {
+    const years = Object.keys(userProfile)
+        .filter(k => k.startsWith('logs_'))
+        .map(k => parseInt(k.replace('logs_', '')));
+    return years.length > 0 ? Math.max(...years).toString() : ACTUAL_CURRENT_YEAR;
+}
+
+async function sanitizeProfileData() {
+    let mutated = false;
+    const yearKeys = Object.keys(userProfile).filter(k => /^logs_\d{4}$/.test(k));
+
+    yearKeys.forEach(yearKey => {
+        const logs = userProfile[yearKey];
+        if (!logs || typeof logs !== 'object') return;
+
+        // 1. Heal known duplicate Formula / Formuła key in 2026+ logs
+        if (logs['energylandia_formula'] && logs['energylandia_formu_a']) {
+            delete logs['energylandia_formu_a'];
+            mutated = true;
+        }
+
+        // 2. Purge orphaned IDs or malformed log objects
+        Object.keys(logs).forEach(id => {
+            const master = masterCoasters[id];
+            const log = logs[id];
+            if (!master || !log || typeof log !== 'object') {
+                delete logs[id];
+                mutated = true;
+                return;
+            }
+            // Coerce types in-place
+            const numRating = typeof log.rating === 'number' ? log.rating : (parseFloat(log.rating) || 0);
+            const numRanking = typeof log.ranking === 'number' ? log.ranking : (parseInt(log.ranking) || 0);
+            const boolNew = Boolean(log.newCredit);
+            if (log.rating !== numRating || log.ranking !== numRanking || log.newCredit !== boolNew) {
+                log.rating = numRating;
+                log.ranking = numRanking;
+                log.newCredit = boolNew;
+                mutated = true;
+            }
+        });
+
+        // 3. Heal any ranking ties or gaps across all years
+        const ranked = Object.keys(logs)
+            .map(id => ({ id, ranking: logs[id].ranking }))
+            .filter(x => x.ranking > 0)
+            .sort((a, b) => a.ranking - b.ranking || a.id.localeCompare(b.id));
+
+        ranked.forEach((x, idx) => {
+            const expectedRank = idx + 1;
+            if (logs[x.id].ranking !== expectedRank) {
+                logs[x.id].ranking = expectedRank;
+                mutated = true;
+            }
+        });
+    });
+
+    if (mutated) {
+        try {
+            await localforage.setItem('thomasTrackerProfile_v3_base359', userProfile);
+        } catch (err) {
+            console.error("Failed to persist sanitized profile", err);
+        }
+    }
+}
+
+async function migrateProfileToCurrentYear() {
+    const actualYearInt = parseInt(ACTUAL_CURRENT_YEAR);
+    const latestYearStr = getLatestActiveYearStr();
+    const latestYearInt = parseInt(latestYearStr);
+    
+    if (actualYearInt > latestYearInt && userProfile[`logs_${latestYearStr}`]) {
+        console.log(`Migrating data from ${latestYearStr} to ${ACTUAL_CURRENT_YEAR}...`);
+        userProfile[`logs_${ACTUAL_CURRENT_YEAR}`] = {};
+        const oldLogs = userProfile[`logs_${latestYearStr}`];
+        
+        Object.keys(oldLogs).forEach(id => {
+            userProfile[`logs_${ACTUAL_CURRENT_YEAR}`][id] = {
+                ...oldLogs[id],
+                newCredit: false 
+            };
+        });
+        
+        setUnsavedChanges(true);
+        await saveProfileToLocal();
+    }
+}
+
+function getBaselineTotal() {
+    const latestYearKey = `logs_${getLatestActiveYearStr()}`;
+    return userProfile[latestYearKey] ? Object.keys(userProfile[latestYearKey]).length : 0;
+}
+
+function setUnsavedChanges(state) {
+    window.hasUnsavedChanges = state;
+    const badge = document.getElementById('unsavedBadge');
+    if (badge) badge.style.display = state ? 'block' : 'none';
+}
+
+async function saveProfileToLocal() {
+    setUnsavedChanges(true);
+    try {
+        await localforage.setItem('thomasTrackerProfile_v3_base359', userProfile);
+    } catch (err) {
+        console.error("Failed to save to IndexedDB", err);
+    }
+}
+
+function refreshDataForYear(year) {
+    window.currentYearStr = year.toString();
+    const yearKey = `logs_${currentYearStr}`;
+    const logs = userProfile[yearKey] || {};
+    
+    AppState.coasters = [];
+    
+    let hasOrphans = false;
+    Object.keys(logs).forEach(id => {
+        const master = masterCoasters[id];
+        const log = logs[id];
+
+        if (!master || !log || typeof log !== 'object') {
+            delete logs[id];
+            hasOrphans = true;
+            return; 
+        }
+        
+        AppState.coasters.push({
+            id: id,
+            name: master.name || '',
+            park: master.park || '',
+            manufacturer: master.manufacturer || '',
+            category: master.category || '',
+            type: master.type || '',
+            openingYear: master.openingYear ? String(master.openingYear) : '',
+            lastRide: master.lastRide ? String(master.lastRide) : '',
+            status: master.status || 'Operating',
+            rating: typeof log.rating === 'number' ? log.rating : (parseFloat(log.rating) || 0),
+            ranking: typeof log.ranking === 'number' ? log.ranking : (parseInt(log.ranking) || 0),
+            weightedRanking: null,
+            newCredit: Boolean(log.newCredit),
+            comments: log.comments || ''
+        });
+    });
+
+    recalculateWeightedRankings();
+    AppState.filtered = [...AppState.coasters];
+    
+    refreshDropdowns();
+    Stats.updateCreditCount();
+    Stats.updateAverageRating();
+
+    if (typeof Render !== 'undefined' && Render.markAllDirty) {
+        Render.markAllDirty();
+    }
+    Filters.apply();
+    if (typeof ChartManager !== 'undefined') ChartManager.updateAll();
+
+    if (hasOrphans) {
+        saveProfileToLocal(); 
+    }
+}
+
+function recalculateWeightedRankings() {
+    const currentTotal = getBaselineTotal();
+    const yearLogs = userProfile[`logs_${currentYearStr}`] || {};
+    const yearTotal = Object.keys(yearLogs).length;
+
+    AppState.coasters.forEach(c => {
+        if (c.ranking > 0 && yearTotal > 0 && currentTotal > 0) {
+            const multiplier = currentTotal / yearTotal;
+            const wr = c.ranking * multiplier;
+            c.weightedRanking = Math.round(wr * 100) / 100;
+        } else {
+            c.weightedRanking = null;
+        }
+    });
+}
+
+function normalizeRankings(yearKey) {
+    const logs = userProfile[yearKey];
+    if (!logs) return;
+    
+    const ranked = Object.keys(logs)
+        .map(id => ({ id, ranking: logs[id].ranking }))
+        .filter(x => x.ranking > 0)
+        .sort((a, b) => a.ranking - b.ranking || a.id.localeCompare(b.id));
+        
+    ranked.forEach((x, i) => {
+        logs[x.id].ranking = i + 1;
+    });
+}
+
+function adjustRankings(yearKey, targetId, newRank) {
+    const logs = userProfile[yearKey];
+    if (!logs || newRank <= 0) return;
+    
+    Object.keys(logs).forEach(id => {
+        if (id !== targetId && logs[id].ranking >= newRank) {
+            logs[id].ranking += 1;
+        }
+    });
+    normalizeRankings(yearKey);
+}
+
+function refreshDropdowns() {
+    DOM.populateSelectByFrequency('filterPark', 'park', 'All Parks');
+    DOM.populateSelectByFrequency('filterManufacturer', 'manufacturer', 'All Manufacturers');
+    DOM.populateSelectByFrequency('filterCategory', 'category', 'All Categories');
+    DOM.populateSelectByFrequency('filterType', 'type', 'All Types');
+    DOM.populateSelectByFrequency('statsPark', 'park', 'All Parks');
+    DOM.populateSelectByFrequency('statsManufacturer', 'manufacturer', 'All Manufacturers');
+    DOM.populateSelectByFrequency('statsCategory', 'category', 'All Categories');
+    DOM.populateSelectByFrequency('statsType', 'type', 'All Types');
+    DOM.populateSelectByFrequency('otPark', 'park', 'All Parks');
+    DOM.populateSelectByFrequency('otManufacturer', 'manufacturer', 'All Manufacturers');
+    DOM.populateSelectByFrequency('otCategory', 'category', 'All Categories');
+    DOM.populateSelectByFrequency('otType', 'type', 'All Types');
+    
+    const categories = [...new Set(Object.values(masterCoasters).map(c => c.category).filter(Boolean))].sort();
+    DOM.populateSelect('category', categories, 'Select Category');
+}
+
+function cleanCoasterLabel(value, field) {
+    if (!['Category', 'Type', 'category', 'type'].includes(field)) return value;
+    let cleaned = value;
+    if (cleaned.endsWith(' Coaster')) cleaned = cleaned.slice(0, -8);
+    if (cleaned === 'Hypercoaster') cleaned = 'Hyper';
+    return cleaned;
+}
+
+function applyExportStyles(chartInstance, fs) {
+    if (chartInstance.options.plugins?.title) {
+        chartInstance.options.plugins.title.color = '#000000';
+        if (chartInstance.options.plugins.title.font) chartInstance.options.plugins.title.font.size = fs.title;
+    }
+    if (chartInstance.options.scales?.y?.title) {
+        chartInstance.options.scales.y.title.color = '#000000';
+        if (chartInstance.options.scales.y.title.font) chartInstance.options.scales.y.title.font.size = fs.yTitle;
+    }
+    if (chartInstance.options.scales?.y?.ticks) {
+        chartInstance.options.scales.y.ticks.color = '#000000';
+        if (chartInstance.options.scales.y.ticks.font) chartInstance.options.scales.y.ticks.font.size = fs.yTicks;
+    }
+    if (chartInstance.options.scales?.y?.grid) {
+        chartInstance.options.scales.y.grid.color = '#808080';
+    }
+    if (chartInstance.options.scales?.x?.ticks) {
+        chartInstance.options.scales.x.ticks.color = '#000000';
+        if (chartInstance.options.scales.x.ticks.font) chartInstance.options.scales.x.ticks.font.size = fs.xTicks;
+    }
+    if (chartInstance.options.scales?.x?.grid) {
+        chartInstance.options.scales.x.grid.color = '#808080';
+    }
+    if (chartInstance.options.scales?.x?.title) {
+        chartInstance.options.scales.x.title.color = '#000000';
+        if (chartInstance.options.scales.x.title.font) chartInstance.options.scales.x.title.font.size = fs.xTitle || fs.yTitle;
+    }
+    if (chartInstance.options.plugins?.legend?.labels) {
+        chartInstance.options.plugins.legend.labels.color = '#000000';
+        if (chartInstance.options.plugins.legend.labels.font && fs.legend) {
+            chartInstance.options.plugins.legend.labels.font.size = fs.legend;
+        }
+    }
+}
+
+function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId) {
+    const park = Utils.getElement(parkId).value;
+    const mfr = Utils.getElement(mfrId).value;
+    const cat = Utils.getElement(catId).value;
+    const type = Utils.getElement(typeId).value;
+
+    const repopulate = (selectId, field, placeholder, currentValue, filterFn) => {
+        const select = Utils.getElement(selectId);
+        if (!select) return;
+        const subset = filterFn(AppState.coasters).filter(c => c.rating > 0);
+        const frequency = {};
+        subset.forEach(coaster => {
+            const value = coaster[field];
+            if (value) frequency[value] = (frequency[value] || 0) + 1;
+        });
+        const sorted = Object.keys(frequency).sort((a, b) => frequency[b] - frequency[a]);
+        select.innerHTML = `<option value="">${placeholder}</option>`;
+        sorted.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt;
+            option.textContent = `${cleanCoasterLabel(opt, field)} (${frequency[opt]})`;
+            select.appendChild(option);
+        });
+        if (currentValue && sorted.includes(currentValue)) select.value = currentValue;
+    };
+
+    repopulate(mfrId, 'manufacturer', 'All Manufacturers', mfr, (coasters) => park ? coasters.filter(c => c.park === park) : coasters);
+    repopulate(catId, 'category', 'All Categories', cat, (coasters) => {
+        let filtered = coasters;
+        if (park) filtered = filtered.filter(c => c.park === park);
+        if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
+        return filtered;
+    });
+    repopulate(typeId, 'type', 'All Types', type, (coasters) => {
+        let filtered = coasters;
+        if (park) filtered = filtered.filter(c => c.park === park);
+        if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
+        if (cat) filtered = filtered.filter(c => c.category === cat);
+        return filtered;
+    });
+
+    const statusSelect = Utils.getElement(statusId);
+    if (statusSelect) {
+        let filtered = AppState.coasters.filter(c => c.rating > 0);
+        if (park) filtered = filtered.filter(c => c.park === park);
+        if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
+        if (cat) filtered = filtered.filter(c => c.category === cat);
+        if (type) filtered = filtered.filter(c => c.type === type);
+        const statusValues = [...new Set(filtered.map(c => c.status).filter(Boolean))];
+        const currentStatus = statusSelect.value;
+        statusSelect.innerHTML = '<option value="">All Statuses</option>';
+        ['Operating', 'SBNO', 'Defunct'].forEach(status => {
+            if (statusValues.includes(status)) {
+                const count = filtered.filter(c => c.status === status).length;
+                const option = document.createElement('option');
+                option.value = status;
+                option.textContent = `${status} (${count})`;
+                statusSelect.appendChild(option);
+            }
+        });
+        if (currentStatus && statusValues.includes(currentStatus)) statusSelect.value = currentStatus;
+    }
+}
+
+async function fetchWithRetry(url, retries = 3, delay = 1000) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.json();
+        } catch (e) {
+            if (i === retries - 1) throw e;
+            await new Promise(r => setTimeout(r, delay));
+        }
+    }
+}
+
+Object.assign(window, { getLatestActiveYearStr, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, applyExportStyles, updateCascadingFilters, fetchWithRetry });
+export { getLatestActiveYearStr, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, applyExportStyles, updateCascadingFilters, fetchWithRetry };

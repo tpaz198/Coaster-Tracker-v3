@@ -1,0 +1,483 @@
+{
+  "Adventureland": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Farmingdale, NY",
+    "lat": 40.7448,
+    "lng": -73.4216
+  },
+  "Alton Towers": {
+    "continent": "Europe",
+    "country": "United Kingdom",
+    "isoNumeric": "826",
+    "region": "Alton, Staffordshire",
+    "lat": 52.9874,
+    "lng": -1.8865
+  },
+  "Animal Kingdom": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bay Lake, FL",
+    "lat": 28.3597,
+    "lng": -81.5913
+  },
+  "Blackpool Pleasure Beach": {
+    "continent": "Europe",
+    "country": "United Kingdom",
+    "isoNumeric": "826",
+    "region": "Blackpool, Lancashire",
+    "lat": 53.7905,
+    "lng": -3.0554
+  },
+  "Busch Gardens Tampa Bay": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Tampa, FL",
+    "lat": 28.0373,
+    "lng": -82.4194
+  },
+  "Busch Gardens Williamsburg": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Williamsburg, VA",
+    "lat": 37.2349,
+    "lng": -76.6458
+  },
+  "California Adventure": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Anaheim, CA",
+    "lat": 33.8061,
+    "lng": -117.9189
+  },
+  "Canada's Wonderland": {
+    "continent": "North America",
+    "country": "Canada",
+    "isoNumeric": "124",
+    "region": "Vaughan, ON",
+    "lat": 43.8424,
+    "lng": -79.5412
+  },
+  "Carowinds": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Charlotte, NC / SC",
+    "lat": 35.1045,
+    "lng": -80.9394
+  },
+  "Cedar Point": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Sandusky, OH",
+    "lat": 41.4822,
+    "lng": -82.6835
+  },
+  "Disneyland": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Anaheim, CA",
+    "lat": 33.8121,
+    "lng": -117.919
+  },
+  "Dollywood": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Pigeon Forge, TN",
+    "lat": 35.7953,
+    "lng": -83.5309
+  },
+  "Dorney Park": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Allentown, PA",
+    "lat": 40.5784,
+    "lng": -75.5335
+  },
+  "EPCOT": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bay Lake, FL",
+    "lat": 28.3747,
+    "lng": -81.5494
+  },
+  "Energylandia": {
+    "continent": "Europe",
+    "country": "Poland",
+    "isoNumeric": "616",
+    "region": "Zator, Lesser Poland",
+    "lat": 49.9994,
+    "lng": 19.4102
+  },
+  "Europa-Park": {
+    "continent": "Europe",
+    "country": "Germany",
+    "isoNumeric": "276",
+    "region": "Rust, Baden-Württemberg",
+    "lat": 48.266,
+    "lng": 7.722
+  },
+  "Funtown Splashtown U.S.A.": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Saco, ME",
+    "lat": 43.5414,
+    "lng": -70.4272
+  },
+  "Hersheypark": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Hershey, PA",
+    "lat": 40.2889,
+    "lng": -76.6548
+  },
+  "Holiday World": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Santa Claus, IN",
+    "lat": 38.1195,
+    "lng": -86.9136
+  },
+  "House of Frankenstein": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Lake George, NY",
+    "lat": 43.4265,
+    "lng": -73.7126
+  },
+  "Islands of Adventure": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Orlando, FL",
+    "lat": 28.4722,
+    "lng": -81.4685
+  },
+  "Kennywood": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "West Mifflin, PA",
+    "lat": 40.3879,
+    "lng": -79.8655
+  },
+  "Kentucky Kingdom": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Louisville, KY",
+    "lat": 38.1956,
+    "lng": -85.7478
+  },
+  "Kings Dominion": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Doswell, VA",
+    "lat": 37.8399,
+    "lng": -77.4443
+  },
+  "Kings Island": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Mason, OH",
+    "lat": 39.3447,
+    "lng": -84.2686
+  },
+  "Knoebels": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Elysburg, PA",
+    "lat": 40.8789,
+    "lng": -76.5034
+  },
+  "Knott's Berry Farm": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Buena Park, CA",
+    "lat": 33.8443,
+    "lng": -118.0001
+  },
+  "Lake Compounce": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bristol, CT",
+    "lat": 41.6409,
+    "lng": -72.9227
+  },
+  "Legendia": {
+    "continent": "Europe",
+    "country": "Poland",
+    "isoNumeric": "616",
+    "region": "Chorzów, Silesia",
+    "lat": 50.2738,
+    "lng": 18.9912
+  },
+  "Linnanmäki": {
+    "continent": "Europe",
+    "country": "Finland",
+    "isoNumeric": "246",
+    "region": "Helsinki",
+    "lat": 60.1883,
+    "lng": 24.9403
+  },
+  "Liseberg": {
+    "continent": "Europe",
+    "country": "Sweden",
+    "isoNumeric": "752",
+    "region": "Gothenburg",
+    "lat": 57.6952,
+    "lng": 11.9925
+  },
+  "Luna Park Coney Island": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Brooklyn, NY",
+    "lat": 40.5749,
+    "lng": -73.9785
+  },
+  "MGM / Disney's Hollywood Studios": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bay Lake, FL",
+    "lat": 28.3575,
+    "lng": -81.5583
+  },
+  "Magic Kingdom": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bay Lake, FL",
+    "lat": 28.4177,
+    "lng": -81.5812
+  },
+  "Moreys Piers Wildwood": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Wildwood, NJ",
+    "lat": 38.9866,
+    "lng": -74.8087
+  },
+  "New York New York Casino": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Las Vegas, NV",
+    "lat": 36.1024,
+    "lng": -115.1745
+  },
+  "Nickelodeon Universe (NJ)": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "East Rutherford, NJ",
+    "lat": 40.8091,
+    "lng": -74.0695
+  },
+  "Parc Astérix": {
+    "continent": "Europe",
+    "country": "France",
+    "isoNumeric": "250",
+    "region": "Plailly, Oise",
+    "lat": 49.1345,
+    "lng": 2.5712
+  },
+  "Phantasialand": {
+    "continent": "Europe",
+    "country": "Germany",
+    "isoNumeric": "276",
+    "region": "Brühl, North Rhine-Westphalia",
+    "lat": 50.799,
+    "lng": 6.8794
+  },
+  "Playland's Castaway Cove": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Ocean City, NJ",
+    "lat": 39.2779,
+    "lng": -74.5689
+  },
+  "Plopsaland Deutschland": {
+    "continent": "Europe",
+    "country": "Germany",
+    "isoNumeric": "276",
+    "region": "Haßloch, Rhineland-Palatinate",
+    "lat": 49.3183,
+    "lng": 8.2956
+  },
+  "Plopsaland de Panne": {
+    "continent": "Europe",
+    "country": "Belgium",
+    "isoNumeric": "056",
+    "region": "De Panne, West Flanders",
+    "lat": 51.0809,
+    "lng": 2.5988
+  },
+  "PowerPark": {
+    "continent": "Europe",
+    "country": "Finland",
+    "isoNumeric": "246",
+    "region": "Kauhava, South Ostrobothnia",
+    "lat": 63.2289,
+    "lng": 22.8588
+  },
+  "Rye Playland": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Rye, NY",
+    "lat": 40.966,
+    "lng": -73.6736
+  },
+  "SeaWorld Orlando": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Orlando, FL",
+    "lat": 28.4112,
+    "lng": -81.4612
+  },
+  "Six Flags America": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Bowie, MD",
+    "lat": 38.9073,
+    "lng": -76.7717
+  },
+  "Six Flags Darien Lake": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Darien Center, NY",
+    "lat": 42.9277,
+    "lng": -78.3849
+  },
+  "Six Flags Great Adventure": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Jackson, NJ",
+    "lat": 40.1381,
+    "lng": -74.4404
+  },
+  "Six Flags Great Escape": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Queensbury, NY",
+    "lat": 43.3526,
+    "lng": -73.6914
+  },
+  "Six Flags Magic Mountain": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Valencia, CA",
+    "lat": 34.4253,
+    "lng": -118.5972
+  },
+  "Six Flags New England": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Agawam, MA",
+    "lat": 42.0377,
+    "lng": -72.6137
+  },
+  "Stricker's Grove": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Ross, OH",
+    "lat": 39.2995,
+    "lng": -84.6647
+  },
+  "Särkänniemi": {
+    "continent": "Europe",
+    "country": "Finland",
+    "isoNumeric": "246",
+    "region": "Tampere, Pirkanmaa",
+    "lat": 61.5054,
+    "lng": 23.7438
+  },
+  "The Adventuredome": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Las Vegas, NV",
+    "lat": 36.1369,
+    "lng": -115.1642
+  },
+  "Thorpe Park": {
+    "continent": "Europe",
+    "country": "United Kingdom",
+    "isoNumeric": "826",
+    "region": "Chertsey, Surrey",
+    "lat": 51.4043,
+    "lng": -0.5142
+  },
+  "Traveling": {
+    "continent": "Fairground / Portable",
+    "country": "Traveling",
+    "isoNumeric": null,
+    "region": "Portable & Fairground Coasters",
+    "lat": null,
+    "lng": null,
+    "isTraveling": true
+  },
+  "Universal Studios Orlando": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Orlando, FL",
+    "lat": 28.4743,
+    "lng": -81.4678
+  },
+  "Waldameer": {
+    "continent": "North America",
+    "country": "United States",
+    "isoNumeric": "840",
+    "region": "Erie, PA",
+    "lat": 42.1066,
+    "lng": -80.1558
+  },
+  "Walibi Belgium": {
+    "continent": "Europe",
+    "country": "Belgium",
+    "isoNumeric": "056",
+    "region": "Wavre, Walloon Brabant",
+    "lat": 50.6993,
+    "lng": 4.5881
+  },
+  "Wiener Prater": {
+    "continent": "Europe",
+    "country": "Austria",
+    "isoNumeric": "040",
+    "region": "Vienna",
+    "lat": 48.2167,
+    "lng": 16.3958
+  }
+}

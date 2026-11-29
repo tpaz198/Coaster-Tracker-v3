@@ -1,0 +1,65 @@
+/* v3.3 Electric Midnight Sky-Blue Design Tokens — Visual-Only Overhaul */
+:root {
+  /* Luminous Light-Blue & Dynamic Accent System */
+  --primary: #60a5fa;
+  --primary-bright: #38bdf8;
+  --primary-hover: #93c5fd;
+  --primary-deep: #2563eb;
+  --primary-soft: rgba(56, 189, 248, 0.16);
+  --primary-glow: rgba(56, 189, 248, 0.38);
+
+  --accent: #7dd3fc;
+  --accent-cyan: #22d3ee;
+  --accent-indigo: #818cf8;
+  --accent-soft: rgba(125, 211, 252, 0.16);
+  --accent-pink: #fb7185;
+
+  /* Rich Dark-Grey / Obsidian-Slate Surfaces */
+  --bg: #0b0e14;
+  --bg-secondary: #121722;
+  --card-bg: #171d2a;
+  --card-bg-elevated: #1d2536;
+  --card-hover: #212b3f;
+  --hover-bg: rgba(56, 189, 248, 0.10);
+
+  /* Crisp Typography Hierarchy */
+  --text: #f4f7fb;
+  --text-secondary: #b6c5dc;
+  --text-muted: #8496b2;
+
+  /* Bright Chart Typography & Gridlines */
+  --chart-title: #f8fafc;
+  --chart-axis-title: #f1f5f9;
+  --chart-ticks: #e2e8f0;
+  --chart-grid: rgba(148, 179, 224, 0.16);
+
+  /* Luminous Rim Borders */
+  --border: rgba(148, 179, 224, 0.16);
+  --border-strong: rgba(125, 211, 252, 0.28);
+  --border-glow: rgba(56, 189, 248, 0.58);
+
+  /* Semantic Status Colors */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+
+  /* Depth & Atmospheric Elevation */
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.58);
+  --shadow-bold: 0 8px 24px rgba(14, 165, 233, 0.18);
+
+  /* Dramatic Dark-Mode State Tints (Cards, Rankings & Table) */
+  --new-credit-bg: rgba(16, 140, 94, 0.28);
+  --new-credit-border: #34d399;
+  --defunct-bg: rgba(220, 38, 68, 0.28);
+  --defunct-border: #fb7185;
+
+  /* Header Stat Pills */
+  --credit-bg: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(59, 130, 246, 0.10) 100%);
+  --credit-border: rgba(125, 211, 252, 0.38);
+  --credit-text: #bae6fd;
+
+  /* Active Toggle Controls */
+  --toggle-bg: #38bdf8;
+  --toggle-hover: #7dd3fc;
+}
