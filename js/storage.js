@@ -133,6 +133,7 @@ function refreshDataForYear(year) {
             id: id,
             name: master.name || '',
             park: master.park || '',
+            continent: Utils.getParkContinent(master.park || ''),
             manufacturer: master.manufacturer || '',
             category: master.category || '',
             type: master.type || '',
@@ -208,14 +209,18 @@ function adjustRankings(yearKey, targetId, newRank) {
 }
 
 function refreshDropdowns() {
+    DOM.populateSelectByFrequency('filterContinent', 'continent', 'All Continents');
+    DOM.populateSelectByFrequency('tableFilterContinent', 'continent', 'All Continents');
     DOM.populateSelectByFrequency('filterPark', 'park', 'All Parks');
     DOM.populateSelectByFrequency('filterManufacturer', 'manufacturer', 'All Manufacturers');
     DOM.populateSelectByFrequency('filterCategory', 'category', 'All Categories');
     DOM.populateSelectByFrequency('filterType', 'type', 'All Types');
+    DOM.populateSelectByFrequency('statsContinent', 'continent', 'All Continents');
     DOM.populateSelectByFrequency('statsPark', 'park', 'All Parks');
     DOM.populateSelectByFrequency('statsManufacturer', 'manufacturer', 'All Manufacturers');
     DOM.populateSelectByFrequency('statsCategory', 'category', 'All Categories');
     DOM.populateSelectByFrequency('statsType', 'type', 'All Types');
+    DOM.populateSelectByFrequency('otContinent', 'continent', 'All Continents');
     DOM.populateSelectByFrequency('otPark', 'park', 'All Parks');
     DOM.populateSelectByFrequency('otManufacturer', 'manufacturer', 'All Manufacturers');
     DOM.populateSelectByFrequency('otCategory', 'category', 'All Categories');
@@ -268,15 +273,16 @@ function applyExportStyles(chartInstance, fs) {
     }
 }
 
-function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId) {
-    const park = Utils.getElement(parkId).value;
-    const mfr = Utils.getElement(mfrId).value;
-    const cat = Utils.getElement(catId).value;
-    const type = Utils.getElement(typeId).value;
+function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId, continentId = null) {
+    const continent = continentId ? (Utils.getElement(continentId)?.value || '') : '';
+    let park = Utils.getElement(parkId)?.value || '';
+    let mfr = Utils.getElement(mfrId)?.value || '';
+    let cat = Utils.getElement(catId)?.value || '';
+    let type = Utils.getElement(typeId)?.value || '';
 
     const repopulate = (selectId, field, placeholder, currentValue, filterFn) => {
         const select = Utils.getElement(selectId);
-        if (!select) return;
+        if (!select) return '';
         const subset = filterFn(AppState.coasters).filter(c => c.rating > 0);
         const frequency = {};
         subset.forEach(coaster => {
@@ -291,18 +297,35 @@ function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId) {
             option.textContent = `${cleanCoasterLabel(opt, field)} (${frequency[opt]})`;
             select.appendChild(option);
         });
-        if (currentValue && sorted.includes(currentValue)) select.value = currentValue;
+        if (currentValue && sorted.includes(currentValue)) {
+            select.value = currentValue;
+            return currentValue;
+        }
+        return '';
     };
 
-    repopulate(mfrId, 'manufacturer', 'All Manufacturers', mfr, (coasters) => park ? coasters.filter(c => c.park === park) : coasters);
-    repopulate(catId, 'category', 'All Categories', cat, (coasters) => {
+    if (continentId) {
+        park = repopulate(parkId, 'park', 'All Parks', park, (coasters) =>
+            continent ? coasters.filter(c => c.continent === continent) : coasters
+        );
+    }
+
+    mfr = repopulate(mfrId, 'manufacturer', 'All Manufacturers', mfr, (coasters) => {
         let filtered = coasters;
+        if (continent) filtered = filtered.filter(c => c.continent === continent);
+        if (park) filtered = filtered.filter(c => c.park === park);
+        return filtered;
+    });
+    cat = repopulate(catId, 'category', 'All Categories', cat, (coasters) => {
+        let filtered = coasters;
+        if (continent) filtered = filtered.filter(c => c.continent === continent);
         if (park) filtered = filtered.filter(c => c.park === park);
         if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
         return filtered;
     });
-    repopulate(typeId, 'type', 'All Types', type, (coasters) => {
+    type = repopulate(typeId, 'type', 'All Types', type, (coasters) => {
         let filtered = coasters;
+        if (continent) filtered = filtered.filter(c => c.continent === continent);
         if (park) filtered = filtered.filter(c => c.park === park);
         if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
         if (cat) filtered = filtered.filter(c => c.category === cat);
@@ -312,6 +335,7 @@ function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId) {
     const statusSelect = Utils.getElement(statusId);
     if (statusSelect) {
         let filtered = AppState.coasters.filter(c => c.rating > 0);
+        if (continent) filtered = filtered.filter(c => c.continent === continent);
         if (park) filtered = filtered.filter(c => c.park === park);
         if (mfr) filtered = filtered.filter(c => c.manufacturer === mfr);
         if (cat) filtered = filtered.filter(c => c.category === cat);

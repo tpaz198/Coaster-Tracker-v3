@@ -41,6 +41,9 @@ const Stats = {
 const Filters = {
     apply() {
         const searchTerm = Utils.getElement('searchInput').value.toLowerCase();
+        const continent = Utils.getElement('filterContinent')?.value || '';
+        const tableContinent = Utils.getElement('tableFilterContinent');
+        if (tableContinent && tableContinent.value !== continent) tableContinent.value = continent;
         const park = Utils.getElement('filterPark').value;
         const manufacturer = Utils.getElement('filterManufacturer').value;
         const category = Utils.getElement('filterCategory').value;
@@ -50,6 +53,7 @@ const Filters = {
         
         AppState.filtered = AppState.coasters.filter(coaster => {
             if (searchTerm && !`${coaster.name || ''} ${coaster.park || ''} ${coaster.manufacturer || ''}`.toLowerCase().includes(searchTerm)) return false;
+            if (continent && coaster.continent !== continent) return false;
             if (park && coaster.park !== park) return false;
             if (manufacturer && coaster.manufacturer !== manufacturer) return false;
             if (category && coaster.category !== category) return false;
@@ -158,12 +162,31 @@ const Render = {
             });
         }
 
-        // 4. Delegated click listener for Rankings List
+        // 4. Delegated click listener for Rankings List (blocks clicks from/after drag handle use)
         const rankingsList = Utils.getElement('rankingsList');
         if (rankingsList) {
+            const markHandleTouch = (e) => {
+                if (e.target.closest('.drag-handle')) {
+                    this._handleTouchedAt = Date.now();
+                }
+            };
+            rankingsList.addEventListener('pointerdown', markHandleTouch, true);
+            rankingsList.addEventListener('mousedown', markHandleTouch, true);
+            rankingsList.addEventListener('touchstart', markHandleTouch, { capture: true, passive: true });
+
             rankingsList.addEventListener('click', (e) => {
-                if (e.target.closest('.drag-handle')) return;
-                const row = e.target.closest('.ranking-row[data-id]');
+                if (e.target.closest('.drag-handle')) {
+                    e.stopPropagation();
+                    return;
+                }
+                if (this._isDraggingRankings) return;
+                const now = Date.now();
+                if (now - (this._lastRankingsDragEnd || 0) < 450) return;
+                if (now - (this._handleTouchedAt || 0) < 450) return;
+
+                const item = e.target.closest('.ranking-item');
+                if (!item) return;
+                const row = item.closest('.ranking-row[data-id]');
                 if (!row) return;
                 const coaster = findCoasterById(row.dataset.id);
                 if (coaster) Modals.showDetail(coaster);
@@ -341,6 +364,8 @@ const Render = {
             if (!row || !list.contains(row)) return;
 
             e.preventDefault();
+            this._isDraggingRankings = true;
+            this._handleTouchedAt = Date.now();
             draggedRow = row;
             activePointerId = e.pointerId;
             try { handle.setPointerCapture(e.pointerId); } catch (_) {}
@@ -370,6 +395,8 @@ const Render = {
             list.classList.remove('is-reordering');
             draggedRow = null;
             activePointerId = null;
+            this._isDraggingRankings = false;
+            this._lastRankingsDragEnd = Date.now();
             RankingsSync.updateFromVisualOrder();
         };
 
@@ -432,7 +459,7 @@ const Render = {
                     </div>
                     ${rating > 0 ? `<div class="ranking-rating" style="color: ${ratingColor};">${rating.toFixed(2)}</div>` : ''}
                 </div>
-                ${isCurrentYear ? `<div class="drag-handle" title="Drag to reorder" aria-label="Drag to reorder"></div>` : ''}
+                ${isCurrentYear ? `<div class="drag-handle" title="Drag to reorder" aria-label="Drag to reorder"><span></span><span></span><span></span></div>` : ''}
             `;
             fragment.appendChild(row);
         });
@@ -457,9 +484,13 @@ const Render = {
                 scrollSpeed: 16,
                 bubbleScroll: true,
                 onStart: () => {
+                    this._isDraggingRankings = true;
+                    this._handleTouchedAt = Date.now();
                     list.classList.add('is-reordering');
                 },
                 onEnd: (evt) => {
+                    this._isDraggingRankings = false;
+                    this._lastRankingsDragEnd = Date.now();
                     list.classList.remove('is-reordering');
                     if (evt.oldIndex !== evt.newIndex) {
                         RankingsSync.updateFromVisualOrder();

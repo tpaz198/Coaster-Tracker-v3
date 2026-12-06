@@ -357,9 +357,9 @@ function setupEventListeners() {
         input.addEventListener('keydown', (e) => { if (e.key === 'Escape') dropdown.style.display = 'none'; });
     })();
 
-    ['otPark', 'otManufacturer', 'otCategory', 'otType', 'otStatus'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => { updateCascadingFilters('otPark', 'otManufacturer', 'otCategory', 'otType', 'otStatus'); if (OverTimeChart.sourceMode === 'filters') OverTimeChart.update(); }); });
+    ['otContinent', 'otPark', 'otManufacturer', 'otCategory', 'otType', 'otStatus'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => { updateCascadingFilters('otPark', 'otManufacturer', 'otCategory', 'otType', 'otStatus', 'otContinent'); if (OverTimeChart.sourceMode === 'filters') OverTimeChart.update(); }); });
     Utils.getElements('.ot-chart-limit-btn').forEach(btn => { btn.addEventListener('click', () => { OverTimeChart.otLimit = parseInt(btn.dataset.limit); Utils.getElements('.ot-chart-limit-btn').forEach(b => { b.classList.remove('btn-primary', 'active'); b.classList.add('btn-secondary'); }); btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary', 'active'); if (OverTimeChart.sourceMode === 'filters') OverTimeChart.update(); }); });
-    ['statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => { updateCascadingFilters('statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus'); Chart.update(); }); });
+    ['statsContinent', 'statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => { updateCascadingFilters('statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus', 'statsContinent'); Chart.update(); }); });
     Utils.getElement('downloadGeneralChart')?.addEventListener('click', () => downloadGeneralChartsZip());
     Utils.getElement('downloadComparisonChart')?.addEventListener('click', () => { downloadChart(Chart.instance, false); });
     Utils.getElement('downloadOverTimeChart')?.addEventListener('click', () => { downloadChart(OverTimeChart.instance, true); });
@@ -383,14 +383,15 @@ function setupEventListeners() {
     
     Utils.getElement('searchInput').addEventListener('input', () => Filters.apply());
     Utils.getElement('filterToggle').addEventListener('click', () => Filters.togglePanel());
-    ['filterPark', 'filterManufacturer', 'filterCategory', 'filterType', 'filterStatus', 'filterRating'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => Filters.apply()); });
+    ['filterContinent', 'filterPark', 'filterManufacturer', 'filterCategory', 'filterType', 'filterStatus', 'filterRating'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => Filters.apply()); });
+    Utils.getElement('tableFilterContinent')?.addEventListener('change', (e) => { const fc = Utils.getElement('filterContinent'); if (fc) fc.value = e.target.value; Filters.apply(); });
     Utils.getElement('addCoasterBtn').addEventListener('click', () => Modals.showAddCoaster());
     Utils.getElement('closeDetailModal').addEventListener('click', () => Modals.closeDetail());
     Utils.getElement('closeAddModal').addEventListener('click', () => Modals.closeAddCoaster());
     Utils.getElement('cancelAddBtn').addEventListener('click', () => Modals.closeAddCoaster());
     Utils.getElement('coasterForm').addEventListener('submit', (e) => Forms.handleSubmit(e));
     Utils.getElement('tableRefreshBtn').addEventListener('click', () => {
-        AppState.sort = []; const defaults = { 'Ride': true, 'Park': true, 'Manufacturer': true, 'Category': true, 'Type': true, 'Opening Year': true, 'Last Ride': true, 'Status': true, 'New Credit': true, 'Weighted Ranking': false, 'Comments': false, 'Rating': true, 'Ranking': true };
+        AppState.sort = []; const defaults = { 'Ride': true, 'Park': true, 'Continent': true, 'Manufacturer': true, 'Category': true, 'Type': true, 'Opening Year': true, 'Last Ride': true, 'Status': true, 'New Credit': true, 'Weighted Ranking': false, 'Comments': false, 'Rating': true, 'Ranking': true };
         Object.keys(defaults).forEach(col => { AppState.columns[col] = defaults[col]; }); document.querySelectorAll('#columnToggles .column-toggle').forEach(btn => { const col = btn.dataset.column; if (col) btn.classList.toggle('inactive', !AppState.columns[col]); }); Render.spreadsheet();
     });
     Utils.getElement('comments').addEventListener('input', () => Forms.updateCharCount());

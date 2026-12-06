@@ -13,6 +13,7 @@ window.activeAutocomplete = [];
 const COLUMN_KEY_MAP = {
     'Ride': 'name',
     'Park': 'park',
+    'Continent': 'continent',
     'Manufacturer': 'manufacturer',
     'Category': 'category',
     'Type': 'type',
@@ -37,6 +38,7 @@ const AppState = {
     columns: {
         'Ride': true,
         'Park': true,
+        'Continent': true,
         'Manufacturer': true,
         'Category': true,
         'Type': true,
@@ -61,14 +63,23 @@ const Utils = {
     getElement(id) { return document.getElementById(id); },
     getElements(selector) { return document.querySelectorAll(selector); },
     getCSSVariable(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); },
+    getParkContinent(parkName) {
+        if (!parkName) return '';
+        const customMap = (window.userProfile && window.userProfile.customParks) || {};
+        if (customMap[parkName] && customMap[parkName].continent) return customMap[parkName].continent;
+        const map = window.parksMetadata || {};
+        if (map[parkName] && map[parkName].continent) return map[parkName].continent;
+        if (parkName.toLowerCase() === 'traveling') return 'Fairground / Portable';
+        return '';
+    },
     getChartFontSizes() {
         const w = window.innerWidth;
         if (w <= 768) {
-            return { title: 22, axisTitle: 18, ticks: 15, xTicksBar: 12, legend: 13, tooltipTitle: 18, tooltipBody: 16 };
+            return { title: 22, axisTitle: 18, ticks: 15, xTicksBar: 12, legend: 15, tooltipTitle: 18, tooltipBody: 16 };
         } else if (w >= 1600) {
-            return { title: 34, axisTitle: 26, ticks: 22, xTicksBar: 21, legend: 22, tooltipTitle: 22, tooltipBody: 20 };
+            return { title: 34, axisTitle: 26, ticks: 22, xTicksBar: 21, legend: 26, tooltipTitle: 22, tooltipBody: 20 };
         }
-        return { title: 28, axisTitle: 22, ticks: 18, xTicksBar: 18, legend: 18, tooltipTitle: 20, tooltipBody: 18 };
+        return { title: 28, axisTitle: 22, ticks: 18, xTicksBar: 18, legend: 21, tooltipTitle: 20, tooltipBody: 18 };
     },
     getRatingColor(rating) {
         const r = Math.max(1, Math.min(10, rating));
@@ -106,14 +117,16 @@ const Utils = {
         if (current) lines.push(current);
         return lines;
     },
-    buildFilterTitle(limit, statusId, parkId, mfrId, catId, typeId, actualCount = null) {
+    buildFilterTitle(limit, statusId, parkId, mfrId, catId, typeId, actualCount = null, continentId = null) {
         const parts = [];
-        const status = this.getElement(statusId).value;
-        const park   = this.getElement(parkId).value;
-        const mfr    = this.getElement(mfrId).value;
-        const cat    = this.getElement(catId).value;
-        const type   = this.getElement(typeId).value;
+        const status    = this.getElement(statusId)?.value || '';
+        const continent = continentId ? (this.getElement(continentId)?.value || '') : '';
+        const park      = this.getElement(parkId)?.value || '';
+        const mfr       = this.getElement(mfrId)?.value || '';
+        const cat       = this.getElement(catId)?.value || '';
+        const type      = this.getElement(typeId)?.value || '';
         if (status) parts.push(status);
+        if (continent && !park) parts.push(continent);
         if (park)   parts.push(park);
         if (mfr)    parts.push(mfr);
         if (cat)    parts.push(cleanCoasterLabel(cat, 'category'));

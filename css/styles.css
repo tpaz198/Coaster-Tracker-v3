@@ -393,17 +393,23 @@ h1 {
 /* --- Coaster Cards (Uniform Subtle Translucency + Dramatic New/Defunct States) --- */
 .coaster-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
-  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 1.35rem;
   margin-bottom: 3rem;
+}
+
+@media (min-width: 2050px) {
+  .coaster-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .coaster-card {
   background: linear-gradient(160deg, rgba(28, 37, 56, 0.82) 0%, rgba(18, 24, 38, 0.86) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border-radius: 16px;
-  padding: 1.25rem;
+  border-radius: 18px;
+  padding: 1.45rem 1.5rem;
   border: 1px solid var(--border);
   border-top: 2px solid rgba(96, 165, 250, 0.42);
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -459,10 +465,10 @@ h1 {
 }
 
 .card-title {
-  font-size: 1.28rem;
+  font-size: 1.4rem;
   font-weight: 700;
   color: var(--text);
-  line-height: 1.3;
+  line-height: 1.28;
   letter-spacing: -0.015em;
   flex: 1;
 }
@@ -482,8 +488,8 @@ h1 {
 
 .card-park {
   color: var(--accent);
-  font-size: 1rem;
-  margin-bottom: 0.85rem;
+  font-size: 1.08rem;
+  margin-bottom: 0.95rem;
   font-style: normal;
   font-weight: 500;
   opacity: 0.95;
@@ -921,21 +927,34 @@ h1 {
 
 .drag-handle {
   width: 34px;
-  height: 44px;
+  height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 10px;
   cursor: grab;
-  opacity: 0.65;
-  transition: opacity 0.18s, transform 0.18s;
-  background-image: radial-gradient(circle, var(--accent) 2.2px, transparent 2.6px);
-  background-size: 9px 9px;
-  background-position: center;
-  background-repeat: repeat;
+  opacity: 0.62;
+  transition: opacity 0.18s ease, background 0.18s ease, transform 0.18s ease;
   flex-shrink: 0;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  margin-left: 0.35rem;
+  margin-left: 0.25rem;
 }
-.drag-handle:hover { opacity: 1; transform: scale(1.06); }
+.drag-handle span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: block;
+  pointer-events: none;
+}
+.drag-handle:hover {
+  opacity: 1;
+  background: rgba(56, 189, 248, 0.14);
+}
 .drag-handle:active { cursor: grabbing; }
 
 /* --- Spreadsheet / Table --- */
@@ -951,7 +970,43 @@ h1 {
   align-items: flex-start;
   box-shadow: var(--shadow);
 }
-.table-refresh-row { display: flex; justify-content: flex-start; margin-bottom: 0.85rem; }
+.table-refresh-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+}
+.table-continent-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.table-continent-filter label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.table-continent-filter select {
+  padding: 0.42rem 0.85rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.table-continent-filter select:focus {
+  outline: none;
+  border-color: var(--primary-bright);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
 .column-toggles { display: flex; flex-wrap: wrap; gap: 0.45rem; flex: 1; }
 
 .column-toggle {
@@ -1127,6 +1182,7 @@ h1 {
 .coaster-table tr.defunct-row td[data-column="Ride"] { background: #381d27; border-left: 3px solid rgba(251, 113, 133, 0.70); }
 
 .coaster-table th[data-column="Park"], .coaster-table td[data-column="Park"] { min-width: 78px; white-space: normal; }
+.coaster-table th[data-column="Continent"], .coaster-table td[data-column="Continent"] { min-width: 105px; white-space: normal; }
 .coaster-table th[data-column="Manufacturer"], .coaster-table td[data-column="Manufacturer"] { min-width: 70px; white-space: normal; }
 .coaster-table th[data-column="Category"], .coaster-table td[data-column="Category"] { min-width: 63px; white-space: normal; }
 .coaster-table th[data-column="Type"], .coaster-table td[data-column="Type"] { min-width: 73px; white-space: normal; }
@@ -1333,7 +1389,7 @@ h1 {
   .ranking-item .ride-name { font-size: 1.1rem; }
   .ranking-item .park-name { font-size: 0.88rem; }
   .ranking-item .ranking-rating { font-size: 1.15rem; min-width: 3.8rem; padding: 0.25rem 0.6rem; }
-  .drag-handle { width: 24px; height: 32px; background-size: 8px 8px; }
+  .drag-handle { width: 28px; height: 38px; gap: 4px; }
 }
 
 /* --- Phase 7: Parks Tab & Equal Earth World Map --- */
@@ -1593,88 +1649,94 @@ h1 {
 /* Parks Grid & Cards */
 .parks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 1.35rem;
+  grid-template-columns: repeat(auto-fill, minmax(470px, 1fr));
+  gap: 1.5rem;
   margin-bottom: 3rem;
 }
 
+@media (min-width: 2050px) {
+  .parks-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .park-card {
-  background: linear-gradient(160deg, rgba(28, 37, 56, 0.82) 0%, rgba(18, 24, 38, 0.86) 100%);
+  background: linear-gradient(160deg, rgba(28, 37, 56, 0.84) 0%, rgba(17, 23, 36, 0.90) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border-radius: 18px;
-  padding: 1.55rem 1.65rem;
-  min-height: 195px;
+  border-radius: 20px;
+  padding: 1.75rem 1.85rem;
+  min-height: 245px;
   border: 1px solid var(--border);
-  border-top: 2px solid rgba(96, 165, 250, 0.42);
+  border-top: 2.5px solid rgba(96, 165, 250, 0.48);
   cursor: pointer;
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
   box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: 1rem;
 }
 
 .park-card:hover {
   transform: translateY(-4px);
-  background: linear-gradient(160deg, rgba(35, 47, 70, 0.90) 0%, rgba(22, 30, 46, 0.92) 100%);
+  background: linear-gradient(160deg, rgba(35, 47, 70, 0.92) 0%, rgba(22, 30, 46, 0.94) 100%);
   border-color: var(--border-glow);
   border-top-color: var(--primary-bright);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48), 0 0 22px rgba(56, 189, 248, 0.20);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.50), 0 0 24px rgba(56, 189, 248, 0.22);
 }
 
 .park-card-traveling {
   border-top-color: rgba(129, 140, 248, 0.65);
-  background: linear-gradient(160deg, rgba(36, 35, 64, 0.82) 0%, rgba(20, 22, 38, 0.86) 100%);
+  background: linear-gradient(160deg, rgba(36, 35, 64, 0.84) 0%, rgba(20, 22, 38, 0.90) 100%);
 }
 
 .park-card-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .park-card-title-wrap {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
+  gap: 0.55rem;
   flex: 1;
   min-width: 0;
 }
 
 .park-card-order {
-  font-size: 1.15rem;
+  font-size: 1.24rem;
   font-weight: 700;
   color: var(--accent);
-  opacity: 0.85;
+  opacity: 0.88;
   flex-shrink: 0;
 }
 
 .park-card-title {
-  font-size: 1.48rem;
+  font-size: 1.58rem;
   font-weight: 700;
   color: var(--text);
-  line-height: 1.25;
+  line-height: 1.24;
   letter-spacing: -0.015em;
 }
 
 .park-credits-pill {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26) 0%, rgba(59, 130, 246, 0.26) 100%);
-  color: #e0f2fe;
-  border: 1px solid rgba(125, 211, 252, 0.48);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.28) 0%, rgba(37, 99, 235, 0.28) 100%);
+  color: #f0f9ff;
+  border: 1.5px solid rgba(125, 211, 252, 0.52);
   border-radius: 999px;
-  padding: 0.34rem 0.95rem;
-  font-size: 1rem;
+  padding: 0.38rem 1.05rem;
+  font-size: 1.04rem;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .park-card-location {
-  font-size: 1.06rem;
+  font-size: 1.12rem;
   color: var(--accent);
-  opacity: 0.92;
+  opacity: 0.94;
   font-weight: 500;
 }
 
@@ -1682,9 +1744,9 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.22rem 0.75rem;
+  padding: 0.24rem 0.78rem;
   border-radius: 999px;
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 700;
   background: rgba(129, 140, 248, 0.20);
   color: #c7d2fe;
@@ -1692,47 +1754,62 @@ h1 {
 }
 
 .park-card-meta {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  gap: 0.85rem;
   margin-top: auto;
-  padding-top: 0.85rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.35rem;
 }
 
 .park-meta-item {
   display: flex;
   flex-direction: column;
-  gap: 0.16rem;
+  justify-content: center;
+  gap: 0.24rem;
   min-width: 0;
+  padding: 0.85rem 1.05rem;
+  border-radius: 14px;
+  background: rgba(10, 14, 24, 0.72);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  border-left: 3.5px solid var(--primary-bright);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .park-meta-rating {
-  align-items: flex-end;
-  flex-shrink: 0;
+  align-items: center;
+  text-align: center;
+  min-width: 120px;
+  border-left: 1.5px solid rgba(125, 211, 252, 0.36);
+  border-color: rgba(125, 211, 252, 0.36);
+  background: linear-gradient(155deg, rgba(16, 26, 44, 0.92) 0%, rgba(10, 14, 24, 0.88) 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .park-meta-label {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-weight: 700;
+  opacity: 0.9;
 }
 
 .park-meta-value {
-  font-size: 1.14rem;
-  color: var(--text);
-  font-weight: 600;
+  font-size: 1.2rem;
+  color: #f8fafc;
+  font-weight: 700;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 280px;
 }
 
 .park-meta-rating .park-meta-value {
-  font-size: 1.28rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 /* Park Detail Submenu Modal */
@@ -1996,9 +2073,11 @@ h1 {
   .parks-map-card { padding: 0.85rem; }
   .parks-map-wrap { aspect-ratio: 16 / 10; max-height: 46vh; }
   .parks-grid { grid-template-columns: 1fr; }
-  .park-card { padding: 1.25rem 1.35rem; min-height: 168px; }
-  .park-card-title { font-size: 1.3rem; }
-  .park-meta-value { max-width: 210px; }
+  .park-card { padding: 1.35rem 1.4rem; min-height: 205px; }
+  .park-card-title { font-size: 1.35rem; }
+  .park-meta-rating { min-width: 98px; }
+  .park-meta-value { font-size: 1.08rem; }
+  .park-meta-rating .park-meta-value { font-size: 1.35rem; }
   .park-dna-grid { grid-template-columns: repeat(2, 1fr); }
   .park-coaster-row { gap: 0.6rem; padding: 0.65rem 0.72rem; }
   .park-coaster-row .status-badge { display: none; }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coaster-tracker-v3-fixes-v1';
+const CACHE_NAME = 'coaster-tracker-v3-fixes-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

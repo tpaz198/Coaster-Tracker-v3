@@ -49,36 +49,85 @@ function restoreChartStyles(chartInstance, orig) {
     }
 }
 
+/**
+ * Packs Over Time legend entries cleanly across the full width of the exported chart,
+ * balancing multi-row legends and gently expanding inter-item gaps so the legend never
+ * looks compressed in the middle.
+ */
 function layoutOverTimeLegendRows(ctx, items, maxWidth) {
-    const rows = [];
-    const dotDiameter = 30;
-    const dotGap = 16;
-    const itemGap = 64;
-    const maxCols = 4;
-    let currentRow = [];
-    let currentWidth = 0;
+    const dotDiameter = 32;
+    const dotGap = 18;
+    const minItemGap = 72;
+    const maxItemGap = 148;
 
-    items.forEach(item => {
+    const measured = items.map(item => {
         const raw = String(item.label || '');
-        const displayLabel = raw.length > 30 ? raw.slice(0, 29) + '…' : raw;
+        const displayLabel = raw.length > 40 ? raw.slice(0, 39) + '…' : raw;
         const textWidth = ctx.measureText(displayLabel).width;
-        const itemWidth = dotDiameter + dotGap + textWidth;
-        const addedWidth = currentRow.length === 0 ? itemWidth : itemGap + itemWidth;
-
-        if (currentRow.length > 0 && (currentRow.length >= maxCols || currentWidth + addedWidth > maxWidth)) {
-            rows.push({ items: currentRow, width: currentWidth });
-            currentRow = [{ ...item, displayLabel, width: itemWidth }];
-            currentWidth = itemWidth;
-        } else {
-            currentRow.push({ ...item, displayLabel, width: itemWidth });
-            currentWidth += addedWidth;
-        }
+        return {
+            ...item,
+            displayLabel,
+            width: dotDiameter + dotGap + textWidth
+        };
     });
 
-    if (currentRow.length > 0) {
-        rows.push({ items: currentRow, width: currentWidth });
+    // 1. Greedy wrap across the full chart width to determine minimum number of rows
+    const greedyRows = [];
+    let current = [];
+    let curW = 0;
+    measured.forEach(item => {
+        const addW = current.length === 0 ? item.width : minItemGap + item.width;
+        if (current.length > 0 && curW + addW > maxWidth) {
+            greedyRows.push(current);
+            current = [item];
+            curW = item.width;
+        } else {
+            current.push(item);
+            curW += addW;
+        }
+    });
+    if (current.length > 0) greedyRows.push(current);
+
+    // 2. Balance items evenly across the minimum row count if every balanced row fits
+    let chosenRows = greedyRows;
+    const numRows = greedyRows.length;
+    if (numRows > 1) {
+        const balanced = [];
+        const baseSize = Math.floor(measured.length / numRows);
+        const remainder = measured.length % numRows;
+        let offset = 0;
+        let allFit = true;
+
+        for (let r = 0; r < numRows; r++) {
+            const count = baseSize + (r < remainder ? 1 : 0);
+            const slice = measured.slice(offset, offset + count);
+            offset += count;
+            const minWidth = slice.reduce((acc, it) => acc + it.width, 0) + Math.max(0, slice.length - 1) * minItemGap;
+            if (minWidth > maxWidth) {
+                allFit = false;
+                break;
+            }
+            balanced.push(slice);
+        }
+        if (allFit) chosenRows = balanced;
     }
-    return { rows, dotDiameter, dotGap, itemGap };
+
+    // 3. Compute comfortable per-row spacing so items span generously across the chart width
+    const targetSpan = maxWidth * 0.90;
+    const rows = chosenRows.map(rowItems => {
+        const contentW = rowItems.reduce((acc, it) => acc + it.width, 0);
+        let gap = minItemGap;
+        if (rowItems.length > 1) {
+            const idealGap = (targetSpan - contentW) / (rowItems.length - 1);
+            gap = Math.max(minItemGap, Math.min(maxItemGap, idealGap));
+            const maxAllowedGap = (maxWidth - contentW) / (rowItems.length - 1);
+            gap = Math.min(gap, maxAllowedGap);
+        }
+        const totalWidth = contentW + Math.max(0, rowItems.length - 1) * gap;
+        return { items: rowItems, width: totalWidth, gap };
+    });
+
+    return { rows, dotDiameter, dotGap };
 }
 
 /**
@@ -162,7 +211,8 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 pointBorderColor: '#ffffff',
                 pointBorderWidth: 2.5,
                 borderWidth: 4.2,
-                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12)
+                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12),
+                clip: 16
             };
         }
 
@@ -175,7 +225,8 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 pointBorderColor: '#ffffff',
                 pointBorderWidth: 2,
                 borderWidth: 4.2,
-                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12)
+                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12),
+                clip: 16
             };
         }
 
@@ -207,28 +258,28 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         animation: false,
         devicePixelRatio: scale,
         indexAxis: srcOpts.indexAxis,
-        cutout: isDonut ? '58%' : undefined,
+        cutout: isDonut ? '38%' : undefined,
         layout: isDonut
             ? { padding: { top: 12, right: 24, bottom: 16, left: 24 } }
-            : { padding: { top: 8, right: 28, bottom: 12, left: 16 } },
+            : { padding: { top: 14, right: 28, bottom: 12, left: 16 } },
         plugins: {
             legend: {
                 display: isDonut,
                 position: 'right',
                 labels: {
                     color: EXPORT_THEME.legendText,
-                    boxWidth: 24,
-                    padding: 20,
+                    boxWidth: 32,
+                    padding: 24,
                     usePointStyle: true,
                     pointStyle: 'circle',
-                    font: { family: "'Space Grotesk', sans-serif", size: 24, weight: '600' }
+                    font: { family: "'Space Grotesk', sans-serif", size: 32, weight: '600' }
                 }
             },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),
                 text: srcOpts.plugins?.title?.text || '',
                 color: EXPORT_THEME.titleColor,
-                padding: { top: 4, bottom: 24 },
+                padding: { top: 4, bottom: 26 },
                 font: { family: "'Space Grotesk', sans-serif", size: 42, weight: '700' }
             }
         }
@@ -277,6 +328,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
 
             if (s.ticks) {
                 if (typeof s.ticks.callback === 'function') scaleCfg.ticks.callback = s.ticks.callback;
+                if (s.ticks.stepSize !== undefined) scaleCfg.ticks.stepSize = s.ticks.stepSize;
                 if (s.ticks.autoSkip !== undefined) scaleCfg.ticks.autoSkip = s.ticks.autoSkip;
                 if (s.ticks.maxRotation !== undefined) scaleCfg.ticks.maxRotation = s.ticks.maxRotation;
                 if (s.ticks.minRotation !== undefined) scaleCfg.ticks.minRotation = s.ticks.minRotation;
@@ -298,14 +350,14 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         options: exportOptions
     });
 
-    // Calculate centered multi-row legend for Over Time (Filters) view
+    // Calculate full-width balanced multi-row legend for Over Time (Filters) view
     const hasCustomLegend = isOverTime && OverTimeChart.sourceMode === 'filters' && clonedData.datasets.length > 0;
     const legendItems = hasCustomLegend
         ? clonedData.datasets.map(ds => ({ label: ds.label || '', color: ds.borderColor || '#0284c7' }))
         : [];
 
-    const legendFont = "600 42px 'Space Grotesk', sans-serif";
-    const legendRowHeight = 76;
+    const legendFont = "600 46px 'Space Grotesk', sans-serif";
+    const legendRowHeight = 82;
     let legendLayout = null;
     let extraLegendHeight = 0;
 
@@ -314,7 +366,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         const mCtx = measureCanvas.getContext('2d');
         mCtx.font = legendFont;
         legendLayout = layoutOverTimeLegendRows(mCtx, legendItems, chartPxW - 40);
-        extraLegendHeight = 24 + 58 + (legendLayout.rows.length - 1) * legendRowHeight + 36;
+        extraLegendHeight = 26 + 64 + (legendLayout.rows.length - 1) * legendRowHeight + 36;
     }
 
     const finalCanvas = document.createElement('canvas');
@@ -330,9 +382,9 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     // Draw high-DPI chart at exact 3200x1800 target dimensions
     ctx.drawImage(offscreenChartCanvas, padX, padTop, chartPxW, chartPxH);
 
-    // Draw centered high-readability legend for Over Time multi-ride exports
+    // Draw full-width balanced high-readability legend for Over Time multi-ride exports
     if (hasCustomLegend && legendLayout) {
-        const dividerY = padTop + chartPxH + 24;
+        const dividerY = padTop + chartPxH + 26;
         ctx.strokeStyle = EXPORT_THEME.dividerColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -340,12 +392,12 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         ctx.lineTo(finalCanvas.width - padX, dividerY);
         ctx.stroke();
 
-        const startY = dividerY + 58;
+        const startY = dividerY + 64;
         ctx.font = legendFont;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
-        const { rows, dotDiameter, dotGap, itemGap } = legendLayout;
+        const { rows, dotDiameter, dotGap } = legendLayout;
         rows.forEach((row, rIdx) => {
             let x = (finalCanvas.width - row.width) / 2;
             const y = startY + rIdx * legendRowHeight;
@@ -362,7 +414,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
 
                 ctx.fillStyle = EXPORT_THEME.legendText;
                 ctx.fillText(item.displayLabel, x + dotDiameter + dotGap, y);
-                x += item.width + itemGap;
+                x += item.width + row.gap;
             });
         });
     }

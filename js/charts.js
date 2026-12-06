@@ -4,11 +4,11 @@ import { AppState, Utils, DOM } from './state.js';
 
 const ChartManager = {
     FONT_FAMILY: "'Space Grotesk', sans-serif",
-    // Sleek cohesive cool-blue, cyan, indigo & slate spectrum for General Stats donut charts
+    // Distinct blue-anchored editorial palette for General Stats donut charts
     DONUT_PALETTE: [
-        '#7dd3fc', '#38bdf8', '#60a5fa', '#3b82f6', '#2563eb',
-        '#818cf8', '#22d3ee', '#6366f1', '#2dd4bf', '#1d4ed8',
-        '#93c5fd', '#94a3b8'
+        '#0ea5e9', '#10b981', '#6366f1', '#f59e0b', '#1d4ed8',
+        '#f43f5e', '#06b6d4', '#a855f7', '#14b8a6', '#fb923c',
+        '#38bdf8', '#ec4899'
     ],
     // High-contrast multi-series palette for Over Time Filters (5-15 overlapping coasters)
     PALETTE: [
@@ -93,8 +93,9 @@ const ChartManager = {
         }
         if (chart.options.plugins?.legend?.labels) {
             chart.options.plugins.legend.labels.color = textColor;
-            chart.options.plugins.legend.labels.font = { family: this.FONT_FAMILY, size: fs.legend };
-            chart.options.plugins.legend.labels.boxWidth = isMobile ? 12 : 22;
+            chart.options.plugins.legend.labels.font = { family: this.FONT_FAMILY, size: fs.legend, weight: '600' };
+            chart.options.plugins.legend.labels.boxWidth = isMobile ? 16 : 26;
+            chart.options.plugins.legend.labels.padding = isMobile ? 12 : 18;
         }
         if (chart.options.plugins?.tooltip) {
             Object.assign(chart.options.plugins.tooltip, this.TOOLTIP_STYLE);
@@ -181,9 +182,9 @@ const GeneralStats = {
 
         const getDonutOptions = (titleText, detailKey) => ({
             responsive: true, maintainAspectRatio: false, aspectRatio: 1, layout: { padding: 15 },
-            cutout: '58%',
+            cutout: '38%',
             plugins: {
-                legend: { display: true, position: 'right', labels: { color: textColor, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' } } },
+                legend: { display: true, position: 'right', labels: { color: textColor, usePointStyle: true, pointStyle: 'circle', padding: 18, font: { family: "'Space Grotesk', sans-serif", size: 21, weight: '600' } } },
                 title: { display: true, text: titleText, font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor },
                 tooltip: {
                     ...ChartManager.TOOLTIP_STYLE,
@@ -292,7 +293,7 @@ const GeneralStats = {
         
         this.newCreditsInstance.data.labels = labels;
         this.newCreditsInstance.data.datasets[0].data = newData;
-        const barPalette = ['#818cf8', '#60a5fa', '#38bdf8', '#22d3ee', '#7dd3fc', '#3b82f6'];
+        const barPalette = ['#1d4ed8', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b', '#0ea5e9', '#f43f5e', '#6366f1', '#14b8a6', '#fb923c'];
         this.newCreditsInstance.data.datasets[0].backgroundColor = labels.map((_, i) => barPalette[i % barPalette.length]);
         
         [this.instance, this.newCreditsInstance].forEach(chart => {
@@ -386,7 +387,7 @@ const GeneralStats = {
             return {
                 labels: lbls,
                 data: vals,
-                colors: lbls.map((lbl, i) => lbl === 'Other' ? '#334155' : this.pieColors[i % this.pieColors.length])
+                colors: lbls.map((lbl, i) => lbl === 'Other' ? '#475569' : this.pieColors[i % this.pieColors.length])
             };
         };
 
@@ -419,13 +420,13 @@ const GeneralStats = {
         const ageLabels = Object.keys(ageBins);
         const ageData = Object.values(ageBins);
         
-        // Dynamic indigo -> cobalt -> sky blue -> electric cyan progression
+        // Dynamic deep-indigo -> royal-cobalt -> sky-blue -> vibrant-teal progression
         const numBins = ageLabels.length;
         const gradientColors = ageLabels.map((_, i) => {
             const factor = numBins > 1 ? (i / (numBins - 1)) : 1.0;
-            const hue = Math.round(238 - (50 * factor));
-            const saturation = Math.round(64 + (30 * factor));
-            const lightness = Math.round(52 + (14 * factor));
+            const hue = Math.round(252 - (82 * factor));
+            const saturation = Math.round(64 + (26 * factor));
+            const lightness = Math.round(48 + (12 * factor));
             return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
         });
 
@@ -546,6 +547,7 @@ const Chart = {
     update() {
         if (!this.instance) return;
 
+        const continent = Utils.getElement('statsContinent')?.value || '';
         const park = Utils.getElement('statsPark').value;
         const mfr = Utils.getElement('statsManufacturer').value;
         const cat = Utils.getElement('statsCategory').value;
@@ -561,6 +563,7 @@ const Chart = {
             const log = currentLogs[id];
             if (!master) return;
 
+            if (continent && Utils.getParkContinent(master.park) !== continent) return;
             if (park && master.park !== park) return;
             if (mfr && master.manufacturer !== mfr) return;
             if (cat && master.category !== cat) return;
@@ -619,7 +622,7 @@ const Chart = {
         }];
 
         const fs = Utils.getChartFontSizes();
-        this.instance.options.plugins.title.text = Utils.buildFilterTitle(limit, 'statsStatus', 'statsPark', 'statsManufacturer', 'statsCategory', 'statsType', candidates.length);
+        this.instance.options.plugins.title.text = Utils.buildFilterTitle(limit, 'statsStatus', 'statsPark', 'statsManufacturer', 'statsCategory', 'statsType', candidates.length, 'statsContinent');
         this.instance.options.plugins.title.color = textColor;
         this.instance.options.plugins.title.font.size = fs.title;
         this.instance.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
@@ -789,6 +792,7 @@ const OverTimeChart = {
     },
 
     getFilteredTopRides() {
+        const continent = Utils.getElement('otContinent')?.value || '';
         const park   = Utils.getElement('otPark').value;
         const mfr    = Utils.getElement('otManufacturer').value;
         const cat    = Utils.getElement('otCategory').value;
@@ -803,6 +807,7 @@ const OverTimeChart = {
             const log = logs[id];
             if (!master) return;
             
+            if (continent && Utils.getParkContinent(master.park) !== continent) return;
             if (park   && master.park !== park) return;
             if (mfr    && master.manufacturer !== mfr) return;
             if (cat    && master.category !== cat) return;
@@ -857,6 +862,38 @@ const OverTimeChart = {
         this.update();
     },
 
+    computeRatingYAxis(values) {
+        const valid = values.filter(v => v !== null && v !== undefined && !isNaN(v));
+        if (valid.length === 0) return { min: 1, max: 10, stepSize: 1 };
+
+        const rawMin = Math.min(...valid);
+        const rawMax = Math.max(...valid);
+
+        // Lock Y-axis maximum to an integer ceiling (e.g., 10, 9, 8), never exceeding 10
+        const yMax = Math.min(10, Math.max(2, Math.ceil(rawMax - 1e-9)));
+
+        // Enforce minimum increment of 0.25 (or 0.5 / 1.0 when span is wider)
+        const rawSpan = Math.max(0.25, yMax - rawMin);
+        let stepSize = 0.25;
+        if (rawSpan > 4.5) stepSize = 1;
+        else if (rawSpan > 2.0) stepSize = 0.5;
+        else stepSize = 0.25;
+
+        let yMin = Math.floor((rawMin - 1e-9) / stepSize) * stepSize;
+        if (rawMin - yMin < stepSize * 0.25 && yMin - stepSize >= 1) {
+            yMin -= stepSize;
+        }
+        yMin = Math.max(1, Math.round(yMin * 100) / 100);
+        if (yMin >= yMax) yMin = Math.max(1, yMax - stepSize);
+
+        if ((yMax - yMin) / stepSize > 10) {
+            stepSize = stepSize === 0.25 ? 0.5 : 1;
+            yMin = Math.max(1, Math.floor((rawMin - 1e-9) / stepSize) * stepSize);
+        }
+
+        return { min: yMin, max: yMax, stepSize };
+    },
+
     update() {
         if (!this.instance) return;
 
@@ -866,7 +903,7 @@ const OverTimeChart = {
         const yOpts = opts.scales.y;
 
         const fs = Utils.getChartFontSizes();
-        const applyYAxis = (label, min, max, reverse, beginAtZero) => {
+        const applyYAxis = (label, min, max, reverse, beginAtZero, stepSize = null) => {
             yOpts.title.text  = label;
             if (min !== null) { yOpts.min = min; } else { delete yOpts.min; }
             if (max !== null) { yOpts.max = max; } else { delete yOpts.max; }
@@ -876,6 +913,13 @@ const OverTimeChart = {
             yOpts.title.font.size = fs.axisTitle;
             yOpts.ticks.color = tickColor;
             yOpts.ticks.font.size = fs.ticks;
+            if (stepSize !== null) {
+                yOpts.ticks.stepSize = stepSize;
+                yOpts.ticks.autoSkip = false;
+            } else {
+                delete yOpts.ticks.stepSize;
+                delete yOpts.ticks.autoSkip;
+            }
             yOpts.grid.color  = borderColor;
             opts.scales.x.ticks.color = tickColor;
             opts.scales.x.ticks.font.size = fs.ticks;
@@ -884,6 +928,12 @@ const OverTimeChart = {
             opts.plugins.title.font.size = fs.title;
             opts.plugins.tooltip.titleFont.size = fs.tooltipTitle;
             opts.plugins.tooltip.bodyFont.size = fs.tooltipBody;
+        };
+
+        const formatRatingTick = (value) => {
+            const rounded = Math.round(value * 100) / 100;
+            if (Number.isInteger(rounded)) return String(rounded);
+            return rounded.toFixed(2);
         };
 
         if (this.sourceMode === 'filters') {
@@ -900,7 +950,7 @@ const OverTimeChart = {
                     _baseIdx: id,
                     data: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
                     _originalData: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
-                    borderColor: color, pointBackgroundColor: color, pointBorderColor: cardBg, pointBorderWidth: 2, borderWidth: 3.5, tension: 0.3, fill: false, pointRadius: 8, pointHoverRadius: 11, spanGaps: true
+                    borderColor: color, pointBackgroundColor: color, pointBorderColor: cardBg, pointBorderWidth: 2, borderWidth: 3.5, tension: 0.3, fill: false, pointRadius: 8, pointHoverRadius: 11, spanGaps: true, clip: 16
                 };
             });
 
@@ -921,20 +971,21 @@ const OverTimeChart = {
                     const stagger = indices.length > 3 ? STAGGER_TIGHT : STAGGER_NORMAL;
                     const mid = (indices.length - 1) / 2;
                     indices.forEach((di, pos) => {
-                        datasets[di].data[yi] = datasets[di]._originalData[yi] + (pos - mid) * stagger;
+                        let staggeredVal = datasets[di]._originalData[yi] + (pos - mid) * stagger;
+                        if (this.mode === 'rating') staggeredVal = Math.min(10, Math.max(1, staggeredVal));
+                        datasets[di].data[yi] = staggeredVal;
                     });
                 });
             }
 
             opts.plugins.legend.display = false;
             opts.plugins.legend.labels.color = textColor;
-            opts.plugins.title.text = Utils.buildFilterTitle(this.otLimit, 'otStatus', 'otPark', 'otManufacturer', 'otCategory', 'otType', topIndices.length);
+            opts.plugins.title.text = Utils.buildFilterTitle(this.otLimit, 'otStatus', 'otPark', 'otManufacturer', 'otCategory', 'otType', topIndices.length, 'otContinent');
 
             if (this.mode === 'rating') {
-                const allRatings  = this.instance.data.datasets.flatMap(ds => ds.data).filter(v => v !== null);
-                const minRating   = allRatings.length ? Math.min(...allRatings) : 0;
-                const maxRating   = allRatings.length ? Math.max(...allRatings) : 10;
-                applyYAxis('Rating', Math.max(minRating - 0.2, 1), maxRating + 0.2, false, false);
+                const allRatings = this.instance.data.datasets.flatMap(ds => ds._originalData || ds.data);
+                const yBounds = this.computeRatingYAxis(allRatings);
+                applyYAxis('Rating', yBounds.min, yBounds.max, false, false, yBounds.stepSize);
             } else {
                 const axisLabel = this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking';
                 const allRankings = this.instance.data.datasets.flatMap(ds => ds.data).filter(v => v !== null);
@@ -944,12 +995,12 @@ const OverTimeChart = {
 
             const isWeightedF = this.useWeightedRanking;
             yOpts.ticks.callback = function(value, index, ticks) {
-                if (index === 0 || index === ticks.length - 1) return null;
                 if (yOpts.reverse) {
+                    if (index === 0 || index === ticks.length - 1) return null;
                     if (isWeightedF) return value >= 1 ? '#' + Number(value.toFixed(1)) : '';
                     return (Number.isInteger(value) && value >= 1) ? '#' + value : '';
                 }
-                return Number(value.toFixed(2));
+                return formatRatingTick(value);
             };
 
         } else {
@@ -958,7 +1009,10 @@ const OverTimeChart = {
 
             let values, color, title;
             if (this.mode === 'rating') {
-                values = isRide ? data.map(d => d.rating !== null ? Math.round(d.rating * 10) / 10 : null) : data.map(d => d.avgRating !== null ? Math.round(d.avgRating * 10) / 10 : null);
+                // Preserve exact 0.25 increments (2 decimal places)
+                values = isRide
+                    ? data.map(d => d.rating !== null ? Math.round(d.rating * 100) / 100 : null)
+                    : data.map(d => d.avgRating !== null ? Math.round(d.avgRating * 100) / 100 : null);
                 color = primary;
                 title = isRide ? `${masterCoasters[this.selectedRideId].name} — Rating` : 'Average Rating Over Time';
             } else if (this.useWeightedRanking) {
@@ -986,17 +1040,16 @@ const OverTimeChart = {
                 fill: 'start',
                 pointRadius: 8.5,
                 pointHoverRadius: 11.5,
-                spanGaps: isRide
+                spanGaps: isRide,
+                clip: 16
             }];
 
             opts.plugins.legend.display = false;
             opts.plugins.title.text = title;
 
             if (this.mode === 'rating') {
-                const allRatings  = this.instance.data.datasets.flatMap(ds => ds.data).filter(v => v !== null);
-                const minRating   = allRatings.length ? Math.min(...allRatings) : 0;
-                const maxRating   = allRatings.length ? Math.max(...allRatings) : 10;
-                applyYAxis('Rating', Math.max(minRating - 0.2, 1), maxRating + 0.2, false, false);
+                const yBounds = this.computeRatingYAxis(values);
+                applyYAxis('Rating', yBounds.min, yBounds.max, false, false, yBounds.stepSize);
             } else {
                 const axisLabel = this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking';
                 const allRankings = this.instance.data.datasets.flatMap(ds => ds.data).filter(v => v !== null);
@@ -1010,7 +1063,7 @@ const OverTimeChart = {
                     if (isWeighted) return value >= 1 ? '#' + Number(value.toFixed(1)) : '';
                     return (Number.isInteger(value) && value >= 1) ? '#' + value : '';
                 }
-                return Number(value.toFixed(2));
+                return formatRatingTick(value);
             };
         }
         this.renderLegend();
@@ -1095,9 +1148,9 @@ const OverTimeChart = {
                     chart.options.maintainAspectRatio = false;
                     chart.options.plugins.legend.position = isMobile ? 'bottom' : 'right';
                     if (isMobile && chart.options.plugins.legend.labels) {
-                        chart.options.plugins.legend.labels.boxWidth = 12;
-                        chart.options.plugins.legend.labels.font = { family: "'Space Grotesk', sans-serif", size: 13 };
-                        chart.options.layout = { padding: 5 };
+                        chart.options.plugins.legend.labels.boxWidth = 15;
+                        chart.options.plugins.legend.labels.font = { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' };
+                        chart.options.layout = { padding: 6 };
                     }
                     chart.update('none');
                 }

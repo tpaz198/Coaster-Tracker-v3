@@ -1129,11 +1129,11 @@ const ParksView = {
         const stats = this.getStatsSummary(parks);
 
         const finalW = 3200;
-        const finalH = 1660;
+        const finalH = 1740;
         const mapW = 2960;
         const mapH = Math.round(mapW * (MAP_H / MAP_W)); // 1238
         const mapX = Math.round((finalW - mapW) / 2);    // 120
-        const mapY = 192;
+        const mapY = 224;
 
         const clone = svgEl.cloneNode(true);
         clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -1170,10 +1170,10 @@ const ParksView = {
         };
         const regionLabel = regionNames[this.activeRegion] || '';
         ctx.fillStyle = '#0f172a';
-        ctx.font = "700 62px 'Space Grotesk', sans-serif";
+        ctx.font = "700 88px 'Space Grotesk', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`Parks Visited As Of ${window.currentYearStr}${regionLabel}`, finalW / 2, 106);
+        ctx.fillText(`Parks Visited As Of ${window.currentYearStr}${regionLabel}`, finalW / 2, 118);
 
         // 3. Draw High-DPI Equal Earth Map (keeping its dark ocean & glowing pins) inside a crisp rounded frame
         ctx.save();
@@ -1189,9 +1189,9 @@ const ParksView = {
 
         // 4. High-contrast dark bottom summary strip
         const summaryText = `${stats.physicalParkCount} Parks Visited   •   ${stats.countryCount} Countries   •   ${stats.continentCount} Continents${stats.hasTraveling ? '   •   + Traveling' : ''}`;
-        ctx.fillStyle = '#1e293b';
-        ctx.font = "600 42px 'Space Grotesk', sans-serif";
-        ctx.fillText(summaryText, finalW / 2, finalH - 104);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = "700 60px 'Space Grotesk', sans-serif";
+        ctx.fillText(summaryText, finalW / 2, finalH - 134);
 
         return canvas;
     },
