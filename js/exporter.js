@@ -210,8 +210,8 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 ...ds,
                 data: clonedPoints,
                 backgroundColor: exportFills,
-                borderColor: ds._isDefunct.map(d => d ? 'rgba(15, 23, 42, 0.55)' : 'transparent'),
-                borderWidth: ds._isDefunct.map(d => d ? 2.5 : 0)
+                borderColor: 'transparent',
+                borderWidth: 0
             };
         }
 

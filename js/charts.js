@@ -38,7 +38,7 @@ const ChartManager = {
     },
 
     createDefunctBarPattern(baseColor, isExport = false) {
-        const size = 16;
+        const size = 18;
         const tile = document.createElement('canvas');
         tile.width = size;
         tile.height = size;
@@ -47,9 +47,9 @@ const ChartManager = {
         pctx.fillStyle = baseColor;
         pctx.fillRect(0, 0, size, size);
 
-        // Seamless 45-degree dark hatch + subtle light edge so stripes read clearly over any rating color
-        pctx.strokeStyle = isExport ? 'rgba(15, 23, 42, 0.34)' : 'rgba(9, 13, 22, 0.42)';
-        pctx.lineWidth = 3.6;
+        // Subtle seamless 45-degree hatch preserving the underlying rating/ranking color
+        pctx.strokeStyle = isExport ? 'rgba(15, 23, 42, 0.20)' : 'rgba(9, 13, 22, 0.25)';
+        pctx.lineWidth = 2.4;
         pctx.beginPath();
         pctx.moveTo(-size / 2, size / 2);
         pctx.lineTo(size / 2, -size / 2);
@@ -57,17 +57,6 @@ const ChartManager = {
         pctx.lineTo(size, 0);
         pctx.moveTo(size / 2, size * 1.5);
         pctx.lineTo(size * 1.5, size / 2);
-        pctx.stroke();
-
-        pctx.strokeStyle = isExport ? 'rgba(255, 255, 255, 0.30)' : 'rgba(255, 255, 255, 0.20)';
-        pctx.lineWidth = 1.2;
-        pctx.beginPath();
-        pctx.moveTo(-size / 2 + 3.5, size / 2);
-        pctx.lineTo(size / 2 + 3.5, -size / 2);
-        pctx.moveTo(3.5, size);
-        pctx.lineTo(size + 3.5, 0);
-        pctx.moveTo(size / 2 + 3.5, size * 1.5);
-        pctx.lineTo(size * 1.5 + 3.5, size / 2);
         pctx.stroke();
 
         return pctx.createPattern(tile, 'repeat') || baseColor;
@@ -662,8 +651,8 @@ const Chart = {
             backgroundColor: barFills,
             _baseColors: barColors,
             _isDefunct: isDefunctFlags,
-            borderColor: isDefunctFlags.map(d => d ? 'rgba(248, 250, 252, 0.72)' : 'transparent'),
-            borderWidth: isDefunctFlags.map(d => d ? 2 : 0),
+            borderColor: 'transparent',
+            borderWidth: 0,
             borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0 },
             borderSkipped: false
         }];

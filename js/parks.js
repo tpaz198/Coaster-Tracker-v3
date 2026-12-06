@@ -64,6 +64,7 @@ const ParksView = {
     _controlsInitialized: false,
     pinColorMode: 'blue', // 'blue' | 'rating'
     activeRegion: 'all',  // 'all' | 'na' | 'neus' | 'eu'
+    sortBy: 'credits',    // 'credits' | 'topRide' | 'avgRating' | 'country'
     _zoomBehavior: null,
     _projection: null,
     _currentTransform: null,
@@ -120,6 +121,13 @@ const ParksView = {
 
         // Download Map PNG button
         Utils.getElement('downloadParksMapBtn')?.addEventListener('click', () => this.downloadMap());
+
+        // Park card sort buttons (Credits | Top Ride | Avg Rating | Country A–Z)
+        document.querySelectorAll('[data-park-sort]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.setSortBy(btn.dataset.parkSort);
+            });
+        });
 
         // Dismiss cluster popover when clicking outside
         document.addEventListener('click', (e) => {
@@ -375,13 +383,58 @@ const ParksView = {
             });
         });
 
-        summaries.sort((a, b) => {
+        this.sortParks(summaries);
+        this._parksCache = summaries;
+        return summaries;
+    },
+
+    sortParks(parks) {
+        const mode = this.sortBy || 'credits';
+        parks.sort((a, b) => {
+            if (mode === 'topRide') {
+                const aRank = (a.topRide && a.topRide.ranking > 0) ? a.topRide.ranking : Infinity;
+                const bRank = (b.topRide && b.topRide.ranking > 0) ? b.topRide.ranking : Infinity;
+                if (aRank !== bRank) return aRank - bRank;
+                const aTopRating = (a.topRide && a.topRide.rating > 0) ? a.topRide.rating : 0;
+                const bTopRating = (b.topRide && b.topRide.rating > 0) ? b.topRide.rating : 0;
+                if (bTopRating !== aTopRating) return bTopRating - aTopRating;
+                if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating;
+                return a.name.localeCompare(b.name);
+            }
+            if (mode === 'avgRating') {
+                const aRated = a.avgRating > 0;
+                const bRated = b.avgRating > 0;
+                if (aRated !== bRated) return aRated ? -1 : 1;
+                if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating;
+                if (b.credits !== a.credits) return b.credits - a.credits;
+                return a.name.localeCompare(b.name);
+            }
+            if (mode === 'country') {
+                const aUnknown = a.isTraveling || !a.meta.country || a.meta.country === 'Unknown';
+                const bUnknown = b.isTraveling || !b.meta.country || b.meta.country === 'Unknown';
+                if (aUnknown !== bUnknown) return aUnknown ? 1 : -1;
+                const countryCmp = (a.meta.country || '').localeCompare(b.meta.country || '');
+                if (countryCmp !== 0) return countryCmp;
+                if (b.credits !== a.credits) return b.credits - a.credits;
+                return a.name.localeCompare(b.name);
+            }
+            // Default: 'credits'
             if (b.credits !== a.credits) return b.credits - a.credits;
             return a.name.localeCompare(b.name);
         });
+        return parks;
+    },
 
-        this._parksCache = summaries;
-        return summaries;
+    setSortBy(sortKey) {
+        const valid = ['credits', 'topRide', 'avgRating', 'country'];
+        if (!valid.includes(sortKey)) return;
+        this.sortBy = sortKey;
+        document.querySelectorAll('[data-park-sort]').forEach(btn =>
+            btn.classList.toggle('active', btn.dataset.parkSort === sortKey)
+        );
+        const parks = this._parksCache.length ? this._parksCache : this.getParkSummaries();
+        this.sortParks(parks);
+        this.renderParkCards(parks);
     },
 
     getStatsSummary(parks) {

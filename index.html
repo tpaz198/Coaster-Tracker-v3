@@ -168,6 +168,16 @@
                 <button class="btn btn-secondary" id="downloadParksMapBtn">📥 Download Map</button>
             </div>
 
+            <div class="parks-sort-bar" id="parksSortBar">
+                <span class="parks-toggle-label">Sort Parks</span>
+                <div class="parks-pill-group" role="group" aria-label="Sort parks">
+                    <button type="button" class="parks-pill-btn active" data-park-sort="credits">Credits</button>
+                    <button type="button" class="parks-pill-btn" data-park-sort="topRide">Top Ride</button>
+                    <button type="button" class="parks-pill-btn" data-park-sort="avgRating">Avg Rating</button>
+                    <button type="button" class="parks-pill-btn" data-park-sort="country">Country (A–Z)</button>
+                </div>
+            </div>
+
             <div class="parks-grid" id="parksGrid"></div>
             <div class="no-results" id="noParks" style="display: none;">
                 No parks found for this year.
