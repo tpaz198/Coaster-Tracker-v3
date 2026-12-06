@@ -1,54 +1,25 @@
-const CACHE_NAME = 'coaster-tracker-v3-fixes-v4';
-const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './css/tokens.css',
-  './css/styles.css',
-  './js/main.js',
-  './js/state.js',
-  './js/storage.js',
-  './js/render.js',
-  './js/modals.js',
-  './js/charts.js',
-  './js/exporter.js',
-  './js/parks.js',
-  './master_coasters.json',
-  './parks_metadata.json',
-  './thomas_tracker_profile.json',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+const CACHE_NAME = 'coaster-tracker-v3-fixes-v5';
+const PRECACHE_ASSETS = [
+    './', './index.html', './manifest.json', './css/tokens.css', './css/styles.css',
+    './js/state.js', './js/storage.js', './js/render.js', './js/charts.js',
+    './js/modals.js', './js/exporter.js', './js/parks.js', './js/main.js'
 ];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS_TO_CACHE))
-  );
-  self.skipWaiting();
+self.addEventListener('install', (e) => {
+    self.skipWaiting();
+    e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_ASSETS)).catch(() => {}));
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate', (e) => {
+    e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cachedResponse => {
-      const fetchPromise = fetch(event.request).then(networkResponse => {
-        if (networkResponse && (networkResponse.status === 200 || networkResponse.status === 0)) {
-          caches.open(CACHE_NAME).then(cache => {
-            const cleanUrl = event.request.url.split('?')[0];
-            cache.put(cleanUrl, networkResponse.clone());
-          });
-        }
-        return networkResponse;
-      }).catch(() => cachedResponse);
-      return cachedResponse || fetchPromise;
-    })
-  );
+self.addEventListener('fetch', (e) => {
+    if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+    e.respondWith(
+        fetch(e.request).then((res) => {
+            if (res && res.status === 200 && res.type === 'basic') {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
+            }
+            return res;
+        }).catch(() => caches.match(e.request))
+    );
 });

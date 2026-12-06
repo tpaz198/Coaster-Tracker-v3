@@ -38,27 +38,20 @@ const ChartManager = {
     },
 
     createDefunctBarPattern(baseColor, isExport = false) {
-        const size = 18;
+        const size = 20;
         const tile = document.createElement('canvas');
         tile.width = size;
         tile.height = size;
         const pctx = tile.getContext('2d');
-
         pctx.fillStyle = baseColor;
         pctx.fillRect(0, 0, size, size);
-
-        // Subtle seamless 45-degree hatch preserving the underlying rating/ranking color
-        pctx.strokeStyle = isExport ? 'rgba(15, 23, 42, 0.20)' : 'rgba(9, 13, 22, 0.25)';
-        pctx.lineWidth = 2.4;
+        pctx.strokeStyle = isExport ? 'rgba(15, 23, 42, 0.17)' : 'rgba(9, 13, 22, 0.22)';
+        pctx.lineWidth = 2.2;
         pctx.beginPath();
-        pctx.moveTo(-size / 2, size / 2);
-        pctx.lineTo(size / 2, -size / 2);
-        pctx.moveTo(0, size);
-        pctx.lineTo(size, 0);
-        pctx.moveTo(size / 2, size * 1.5);
-        pctx.lineTo(size * 1.5, size / 2);
+        pctx.moveTo(-size / 2, size / 2); pctx.lineTo(size / 2, -size / 2);
+        pctx.moveTo(0, size);             pctx.lineTo(size, 0);
+        pctx.moveTo(size / 2, size * 1.5); pctx.lineTo(size * 1.5, size / 2);
         pctx.stroke();
-
         return pctx.createPattern(tile, 'repeat') || baseColor;
     },
 

@@ -122,12 +122,15 @@ const ParksView = {
         // Download Map PNG button
         Utils.getElement('downloadParksMapBtn')?.addEventListener('click', () => this.downloadMap());
 
-        // Park card sort buttons (Credits | Top Ride | Avg Rating | Country A–Z)
-        document.querySelectorAll('[data-park-sort]').forEach(btn => {
-            btn.addEventListener('click', () => {
+        // Park card sort buttons (delegated on #parksSortBar)
+        const sortBar = Utils.getElement('parksSortBar');
+        if (sortBar) {
+            sortBar.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-park-sort]');
+                if (!btn) return;
                 this.setSortBy(btn.dataset.parkSort);
             });
-        });
+        }
 
         // Dismiss cluster popover when clicking outside
         document.addEventListener('click', (e) => {
@@ -426,15 +429,12 @@ const ParksView = {
     },
 
     setSortBy(sortKey) {
-        const valid = ['credits', 'topRide', 'avgRating', 'country'];
-        if (!valid.includes(sortKey)) return;
+        if (!['credits', 'topRide', 'avgRating', 'country'].includes(sortKey)) return;
         this.sortBy = sortKey;
-        document.querySelectorAll('[data-park-sort]').forEach(btn =>
+        document.querySelectorAll('#parksSortBar [data-park-sort]').forEach(btn =>
             btn.classList.toggle('active', btn.dataset.parkSort === sortKey)
         );
-        const parks = this._parksCache.length ? this._parksCache : this.getParkSummaries();
-        this.sortParks(parks);
-        this.renderParkCards(parks);
+        this.renderParkCards(this.getParkSummaries());
     },
 
     getStatsSummary(parks) {
