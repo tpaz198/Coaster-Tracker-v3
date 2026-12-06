@@ -1,5 +1,31 @@
 # Changelog
 
+## Version 3.1.0 (Current) - 2026-12-06
+
+### Continent Filtering & Table Integration
+- **Global Continent Support:** Added `Utils.getParkContinent()` backed by `parks_metadata.json` and `customParks` (assigning `Fairground / Portable` to `Traveling` credits) and attached `continent` to all coasters in `AppState.coasters`.
+- **Credits & Stats Filters:** Added a **Continent** filter dropdown to the **Credits** filter panel (keeping Credit cards uncluttered), **Stats → Comparison**, and **Stats → Over Time**. Stats dropdowns now cascade from `Continent → Park → Manufacturer → Category → Type → Status` and dynamically include the selected continent in chart titles.
+- **Table Column & Synced Filter:** Added a sortable, toggleable **Continent** column to the **Table** tab (included in default columns and `↻ Refresh` resets) alongside a direct **Continent** dropdown synced two-way with the Credits tab filter.
+
+### Parks Tab Sorting & Card Redesign
+- **Park Card Sorting:** Added a **Sort Parks** pill bar above the Parks grid supporting **Credits** (default), **Top Ride** (ordered by best-ranked coaster), **Avg Rating**, and **Country (A–Z)** (with `Traveling` placed last), without resetting active map zoom/pan.
+- **Enlarged Parks & Credits Cards:** Expanded **Credits** cards (`minmax(400px, 1fr)`) and **Parks** cards (`minmax(470px, 1fr)`, taller `245px` minimum height), capping both at 4 columns on ultra-wide desktop displays (`≥2050px`). Kept **Top Ride** clean and unboxed while highlighting **Avg Rating** in a prominent badge.
+
+### Chart & Map Export Overhaul
+- **Crisp White-Background Exports:** Restored clean `#ffffff` backgrounds with dark high-contrast typography across all chart PNGs, General Stats `.zip` archives, and the **Parks Map** export (preserving the dark Equal Earth map inside a rounded frame with larger `88px` title and `60px` summary text).
+- **Fixed High-DPI Scaling & Mobile/Desktop Parity:** Resolved a double-DPR scaling bug in `js/exporter.js` by rendering offscreen charts at a fixed `1600×900` logical layout at `2×` DPR (`3200×1800` output). Exports now produce identical results on mobile and desktop—enforcing 20-character Comparison bar wrapping, 8-slice + `Other` donut breakdowns, and preserving horizontal `indexAxis: 'y'` layouts.
+- **Full-Width Over Time Legend:** Rebuilt the multi-ride Over Time export legend to pack rows cleanly and evenly across the full width of the chart with larger typography and up to 40-character ride names.
+
+### Chart Readability & Defunct Indicators
+- **Defunct Credit Indicators:** Added subtle 45° diagonal hatch fills (with no border outline) to **Comparison** bar charts so defunct coasters stand out while retaining their rating/ranking colors. Added dashed lines and hollow ring markers/swatches (including color-picker and export parity) to **Over Time → Filters**, paired with `(Defunct)` tooltips and automatic italic subtitles.
+- **Over Time Rating Y-Axis Precision:** Locked `Over Time → Rating` charts to an integer ceiling (`≤10`), enforced a minimum `0.25` tick increment (`0.25` / `0.5` / `1.0`), preserved exact two-decimal `.25` values in single-ride charts, and prevented clipping on `10.00` data points.
+- **General Chart Visual Upgrades:** Expanded General Stats donut, *New Credits Per Year*, and *Coaster Age Distribution* palettes into higher-contrast blue-anchored color sets. Reduced donut inner cutouts (`58%` → `38%`), increased donut legend font sizes in-app and on export, and slightly enlarged data-point markers on *Total Credits Over Time* and *Over Time* line charts.
+
+### Rankings Drag-and-Drop, UI Polish & Stability
+- **Rankings Reordering Fix & 3-Dot Handle:** Loaded `SortableJS` (`1.15.6`) in `index.html`, removed the conflicting `mobile-drag-drop` polyfill and dead legacy listeners, enabled `forceFallback` with auto-scroll and scroll-position preservation, and added an offline Pointer Events fallback. Added drag-state/cooldown guards so dropping a row never opens the Coaster Detail modal, and replaced the dotted-grid handle with a cleaner vertical 3-dot grip.
+- **Header & Status Color Polish:** Boosted visibility of the top-right **Credits** stat box with a brighter sky-to-royal blue gradient, white text, and higher desktop font cap; dialed back **New Credit** (green) and **Defunct** (red) tints across cards, rankings, sticky table columns, and park modal rows.
+- **Data, PWA & E2E Testing:** Standardized Kennywood's **Thunderbolt** opening year from `"1924 / 1968"` to `"1968"` in `master_coasters.json`, upgraded `sw.js` to a Network-First strategy with `skipWaiting()` and `clients.claim()`, and expanded the 17-test Playwright suite (`tests/tracker.spec.js`) to verify all v3.1 features across Desktop 1440p and Mobile Chrome.
+
 ## Version 3.0.0 (Current) - 2026-11-29
 
 ### Modular ES Module Architecture & Core Stability
