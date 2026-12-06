@@ -37,6 +37,42 @@ const ChartManager = {
         };
     },
 
+    createDefunctBarPattern(baseColor, isExport = false) {
+        const size = 16;
+        const tile = document.createElement('canvas');
+        tile.width = size;
+        tile.height = size;
+        const pctx = tile.getContext('2d');
+
+        pctx.fillStyle = baseColor;
+        pctx.fillRect(0, 0, size, size);
+
+        // Seamless 45-degree dark hatch + subtle light edge so stripes read clearly over any rating color
+        pctx.strokeStyle = isExport ? 'rgba(15, 23, 42, 0.34)' : 'rgba(9, 13, 22, 0.42)';
+        pctx.lineWidth = 3.6;
+        pctx.beginPath();
+        pctx.moveTo(-size / 2, size / 2);
+        pctx.lineTo(size / 2, -size / 2);
+        pctx.moveTo(0, size);
+        pctx.lineTo(size, 0);
+        pctx.moveTo(size / 2, size * 1.5);
+        pctx.lineTo(size * 1.5, size / 2);
+        pctx.stroke();
+
+        pctx.strokeStyle = isExport ? 'rgba(255, 255, 255, 0.30)' : 'rgba(255, 255, 255, 0.20)';
+        pctx.lineWidth = 1.2;
+        pctx.beginPath();
+        pctx.moveTo(-size / 2 + 3.5, size / 2);
+        pctx.lineTo(size / 2 + 3.5, -size / 2);
+        pctx.moveTo(3.5, size);
+        pctx.lineTo(size + 3.5, 0);
+        pctx.moveTo(size / 2 + 3.5, size * 1.5);
+        pctx.lineTo(size * 1.5 + 3.5, size / 2);
+        pctx.stroke();
+
+        return pctx.createPattern(tile, 'repeat') || baseColor;
+    },
+
     getThemeTokens() {
         return {
             primary: Utils.getCSSVariable('--primary-bright') || '#38bdf8',
@@ -503,18 +539,20 @@ const Chart = {
                 plugins: {
                     legend: { display: false },
                     title: { display: true, text: '', font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
+                    subtitle: { display: false, text: '', font: { family: "'Space Grotesk', sans-serif", size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
                     tooltip: {
                         ...ChartManager.TOOLTIP_STYLE,
                         titleFont: { family: "'Space Grotesk', sans-serif", size: 18 },
                         bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 },
                         callbacks: {
                             label: (context) => {
+                                const defunctTag = context.dataset._isDefunct?.[context.dataIndex] ? ' (Defunct)' : '';
                                 if (this.mode === 'rating') {
-                                    return `Rating: ${Number(context.parsed.y).toFixed(2)}`;
+                                    return `Rating: ${Number(context.parsed.y).toFixed(2)}${defunctTag}`;
                                 }
                                 const rawVal = Array.isArray(context.raw) ? context.raw[1] : context.parsed.y;
                                 const labelPrefix = this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking';
-                                return `${labelPrefix}: #${this.useWeightedRanking ? Number(rawVal).toFixed(2) : rawVal}`;
+                                return `${labelPrefix}: #${this.useWeightedRanking ? Number(rawVal).toFixed(2) : rawVal}${defunctTag}`;
                             }
                         }
                     }
@@ -570,8 +608,9 @@ const Chart = {
             if (type && master.type !== type) return;
             if (status && master.status !== status) return;
 
+            const isDefunct = master.status === 'Defunct';
             if (this.mode === 'rating' && log.rating > 0) {
-                candidates.push({ name: master.name, val: log.rating });
+                candidates.push({ name: master.name, val: log.rating, isDefunct });
             } else if (this.mode === 'ranking' && log.ranking > 0) {
                 let val = log.ranking;
                 if (this.useWeightedRanking) {
@@ -580,7 +619,7 @@ const Chart = {
                     const multiplier = yearTotal > 0 ? (currentTotal / yearTotal) : 1;
                     val = val * multiplier;
                 }
-                candidates.push({ name: master.name, val: val });
+                candidates.push({ name: master.name, val: val, isDefunct });
             }
         });
 
@@ -609,20 +648,33 @@ const Chart = {
                 return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
             });
 
+        const isDefunctFlags = candidates.map(c => Boolean(c.isDefunct));
+        const hasDefunct = isDefunctFlags.some(Boolean);
+        const barFills = barColors.map((clr, idx) =>
+            isDefunctFlags[idx] ? ChartManager.createDefunctBarPattern(clr, false) : clr
+        );
+
         const isMobile = window.innerWidth <= 768;
         this.instance.data.labels = candidates.map(c => isMobile ? Utils.wrapLabel(c.name, 13) : Utils.wrapLabel(c.name, 20));
         this.instance.data.datasets = [{
             type: 'bar',
             data: barData,
-            backgroundColor: barColors,
-            borderColor: 'transparent',
-            borderWidth: 0,
+            backgroundColor: barFills,
+            _baseColors: barColors,
+            _isDefunct: isDefunctFlags,
+            borderColor: isDefunctFlags.map(d => d ? 'rgba(248, 250, 252, 0.72)' : 'transparent'),
+            borderWidth: isDefunctFlags.map(d => d ? 2 : 0),
             borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0 },
             borderSkipped: false
         }];
 
         const fs = Utils.getChartFontSizes();
         this.instance.options.plugins.title.text = Utils.buildFilterTitle(limit, 'statsStatus', 'statsPark', 'statsManufacturer', 'statsCategory', 'statsType', candidates.length, 'statsContinent');
+        if (!this.instance.options.plugins.subtitle) this.instance.options.plugins.subtitle = {};
+        this.instance.options.plugins.subtitle.display = hasDefunct;
+        this.instance.options.plugins.subtitle.text = hasDefunct ? 'Diagonal-striped bars indicate defunct credits' : '';
+        this.instance.options.plugins.subtitle.color = tickColor;
+        this.instance.options.plugins.subtitle.font = { family: "'Space Grotesk', sans-serif", size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
         this.instance.options.plugins.title.color = textColor;
         this.instance.options.plugins.title.font.size = fs.title;
         this.instance.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
@@ -690,6 +742,7 @@ const OverTimeChart = {
                         labels: { font: { family: "'Space Grotesk', sans-serif", size: 14 }, color: textColor, boxWidth: 14, boxHeight: 14, padding: 12, usePointStyle: true, pointStyle: 'circle', pointStyleWidth: 12, maxWidth: 140 }
                     },
                     title: { display: true, text: 'Average Rating Over Time', font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
+                    subtitle: { display: false, text: '', font: { family: "'Space Grotesk', sans-serif", size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
                     tooltip: {
                         ...ChartManager.TOOLTIP_STYLE,
                         titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 },
@@ -700,7 +753,8 @@ const OverTimeChart = {
                                 const label = ds.label;
                                 if (val === null || val === undefined) return '';
                                 if (this.sourceMode === 'filters') {
-                                    return this.mode === 'rating' ? `${label}: ${val.toFixed(2)}` : `${label}: #${this.useWeightedRanking ? val.toFixed(2) : val}`;
+                                    const defunctTag = ds._isDefunct ? ' (Defunct)' : '';
+                                    return this.mode === 'rating' ? `${label}${defunctTag}: ${val.toFixed(2)}` : `${label}${defunctTag}: #${this.useWeightedRanking ? val.toFixed(2) : val}`;
                                 } else if (this.selectedRideId !== null) {
                                     return this.mode === 'rating' ? `Rating: ${val.toFixed(2)}` : `${this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking'}: #${this.useWeightedRanking ? val.toFixed(2) : val}`;
                                 } else {
@@ -945,12 +999,25 @@ const OverTimeChart = {
                 const rideData = this.getRideDataById(id);
                 const color = this._colorOverrides[id] || this.colors[i % this.colors.length];
                 const master = masterCoasters[id] || { name: 'Unknown' };
+                const isDefunct = master.status === 'Defunct';
                 return {
                     label: master.name,
                     _baseIdx: id,
+                    _isDefunct: isDefunct,
                     data: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
                     _originalData: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
-                    borderColor: color, pointBackgroundColor: color, pointBorderColor: cardBg, pointBorderWidth: 2, borderWidth: 3.5, tension: 0.3, fill: false, pointRadius: 8, pointHoverRadius: 11, spanGaps: true, clip: 16
+                    borderColor: color,
+                    borderDash: isDefunct ? [10, 6] : [],
+                    pointBackgroundColor: isDefunct ? cardBg : color,
+                    pointBorderColor: isDefunct ? color : cardBg,
+                    pointBorderWidth: isDefunct ? 3.5 : 2,
+                    borderWidth: 3.5,
+                    tension: 0.3,
+                    fill: false,
+                    pointRadius: 8,
+                    pointHoverRadius: 11,
+                    spanGaps: true,
+                    clip: 16
                 };
             });
 
@@ -978,9 +1045,15 @@ const OverTimeChart = {
                 });
             }
 
+            const hasDefunctSeries = this.instance.data.datasets.some(ds => ds._isDefunct);
             opts.plugins.legend.display = false;
             opts.plugins.legend.labels.color = textColor;
             opts.plugins.title.text = Utils.buildFilterTitle(this.otLimit, 'otStatus', 'otPark', 'otManufacturer', 'otCategory', 'otType', topIndices.length, 'otContinent');
+            if (!opts.plugins.subtitle) opts.plugins.subtitle = {};
+            opts.plugins.subtitle.display = hasDefunctSeries;
+            opts.plugins.subtitle.text = hasDefunctSeries ? 'Dashed lines & hollow rings indicate defunct credits' : '';
+            opts.plugins.subtitle.color = tickColor;
+            opts.plugins.subtitle.font = { family: "'Space Grotesk', sans-serif", size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
 
             if (this.mode === 'rating') {
                 const allRatings = this.instance.data.datasets.flatMap(ds => ds._originalData || ds.data);
@@ -1046,6 +1119,7 @@ const OverTimeChart = {
 
             opts.plugins.legend.display = false;
             opts.plugins.title.text = title;
+            if (opts.plugins.subtitle) opts.plugins.subtitle.display = false;
 
             if (this.mode === 'rating') {
                 const yBounds = this.computeRatingYAxis(values);
@@ -1079,8 +1153,18 @@ const OverTimeChart = {
             container.innerHTML = ''; return;
         }
         container.innerHTML = this.instance.data.datasets.map((ds, i) => {
-            const color = ds.borderColor; const full = ds.label; const short = full.length > 15 ? full.slice(0, 15) + '...' : full;
-            return '<div class="ot-legend-item" title="' + full + '">' + '<span class="ot-legend-swatch" data-ds-index="' + i + '" style="background-color:' + color + ';"></span>' + '<span class="ot-legend-label">' + short + '</span></div>';
+            const color = ds.borderColor;
+            const full = ds.label;
+            const short = full.length > 15 ? full.slice(0, 15) + '...' : full;
+            const isDefunct = Boolean(ds._isDefunct);
+            const swatchClass = isDefunct ? 'ot-legend-swatch is-defunct' : 'ot-legend-swatch';
+            const swatchStyle = isDefunct
+                ? 'border-color:' + color + ';background-color:transparent;'
+                : 'background-color:' + color + ';';
+            const titleText = isDefunct ? full + ' (Defunct)' : full;
+            return '<div class="ot-legend-item" title="' + Utils.escapeHtml(titleText) + '">'
+                + '<span class="' + swatchClass + '" data-ds-index="' + i + '" style="' + swatchStyle + '"></span>'
+                + '<span class="ot-legend-label">' + Utils.escapeHtml(short) + '</span></div>';
         }).join('');
         container.querySelectorAll('.ot-legend-swatch').forEach(swatch => {
             swatch.addEventListener('click', (e) => { e.stopPropagation(); this._openColorPicker(swatch, parseInt(swatch.dataset.dsIndex)); });
@@ -1106,7 +1190,12 @@ const OverTimeChart = {
                 e.stopPropagation();
                 const color = cell.dataset.color;
                 this._applyColor(dsIndex, color);
-                swatch.style.backgroundColor = color;
+                if (swatch.classList.contains('is-defunct')) {
+                    swatch.style.borderColor = color;
+                    swatch.style.backgroundColor = 'transparent';
+                } else {
+                    swatch.style.backgroundColor = color;
+                }
                 picker.remove();
             });
         });
@@ -1118,9 +1207,15 @@ const OverTimeChart = {
         const ds = this.instance.data.datasets[dsIndex];
         if (!ds) return;
         if (ds._baseIdx !== undefined) this._colorOverrides[ds._baseIdx] = color;
+        const { cardBg } = ChartManager.getThemeTokens();
         ds.borderColor = color;
-        ds.pointBackgroundColor = Array.isArray(ds.pointBackgroundColor) ? ds.pointBackgroundColor.map(() => color) : color;
-        ds.pointBorderColor = Array.isArray(ds.pointBorderColor) ? ds.pointBorderColor.map(() => '#171d2a') : '#171d2a';
+        if (ds._isDefunct) {
+            ds.pointBackgroundColor = cardBg;
+            ds.pointBorderColor = color;
+        } else {
+            ds.pointBackgroundColor = Array.isArray(ds.pointBackgroundColor) ? ds.pointBackgroundColor.map(() => color) : color;
+            ds.pointBorderColor = Array.isArray(ds.pointBorderColor) ? ds.pointBorderColor.map(() => cardBg) : cardBg;
+        }
         this.instance.update();
     }
 };

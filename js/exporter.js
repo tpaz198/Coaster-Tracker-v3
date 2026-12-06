@@ -8,6 +8,7 @@ import { ChartManager, GeneralStats, Chart, OverTimeChart } from './charts.js';
 const EXPORT_THEME = {
     canvasBg: '#ffffff',
     titleColor: '#0f172a',
+    subtitleColor: '#475569',
     axisTitleColor: '#0f172a',
     tickColor: '#1e293b',
     axisBorderColor: '#64748b',
@@ -201,6 +202,19 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             };
         }
 
+        if (isComparisonBar && Array.isArray(ds._baseColors) && Array.isArray(ds._isDefunct)) {
+            const exportFills = ds._baseColors.map((clr, idx) =>
+                ds._isDefunct[idx] ? ChartManager.createDefunctBarPattern(clr, true) : clr
+            );
+            return {
+                ...ds,
+                data: clonedPoints,
+                backgroundColor: exportFills,
+                borderColor: ds._isDefunct.map(d => d ? 'rgba(15, 23, 42, 0.55)' : 'transparent'),
+                borderWidth: ds._isDefunct.map(d => d ? 2.5 : 0)
+            };
+        }
+
         if (isAreaLine) {
             return {
                 ...ds,
@@ -217,13 +231,17 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         }
 
         if (isLineDs) {
+            const isDefunctSeries = Boolean(ds._isDefunct);
             return {
                 ...ds,
                 data: clonedPoints,
                 backgroundColor: Array.isArray(ds.backgroundColor) ? [...ds.backgroundColor] : ds.backgroundColor,
-                pointBackgroundColor: Array.isArray(ds.pointBackgroundColor) ? [...ds.pointBackgroundColor] : (ds.pointBackgroundColor || ds.borderColor),
-                pointBorderColor: '#ffffff',
-                pointBorderWidth: 2,
+                borderDash: isDefunctSeries ? [12, 7] : [],
+                pointBackgroundColor: isDefunctSeries
+                    ? '#ffffff'
+                    : (Array.isArray(ds.pointBackgroundColor) ? [...ds.pointBackgroundColor] : (ds.pointBackgroundColor || ds.borderColor)),
+                pointBorderColor: isDefunctSeries ? ds.borderColor : '#ffffff',
+                pointBorderWidth: isDefunctSeries ? 3.8 : 2,
                 borderWidth: 4.2,
                 pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12),
                 clip: 16
@@ -252,6 +270,8 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         datasets: clonedDatasets
     };
 
+    const hasSubtitle = Boolean(srcOpts.plugins?.subtitle?.display && srcOpts.plugins?.subtitle?.text);
+
     const exportOptions = {
         responsive: false,
         maintainAspectRatio: false,
@@ -279,8 +299,15 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 display: Boolean(srcOpts.plugins?.title?.display),
                 text: srcOpts.plugins?.title?.text || '',
                 color: EXPORT_THEME.titleColor,
-                padding: { top: 4, bottom: 26 },
+                padding: { top: 4, bottom: hasSubtitle ? 8 : 26 },
                 font: { family: "'Space Grotesk', sans-serif", size: 42, weight: '700' }
+            },
+            subtitle: {
+                display: hasSubtitle,
+                text: hasSubtitle ? srcOpts.plugins.subtitle.text : '',
+                color: EXPORT_THEME.subtitleColor,
+                padding: { top: 0, bottom: 20 },
+                font: { family: "'Space Grotesk', sans-serif", size: 22, style: 'italic', weight: '600' }
             }
         }
     };
@@ -353,7 +380,11 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     // Calculate full-width balanced multi-row legend for Over Time (Filters) view
     const hasCustomLegend = isOverTime && OverTimeChart.sourceMode === 'filters' && clonedData.datasets.length > 0;
     const legendItems = hasCustomLegend
-        ? clonedData.datasets.map(ds => ({ label: ds.label || '', color: ds.borderColor || '#0284c7' }))
+        ? clonedData.datasets.map(ds => ({
+            label: ds.label || '',
+            color: ds.borderColor || '#0284c7',
+            isDefunct: Boolean(ds._isDefunct)
+        }))
         : [];
 
     const legendFont = "600 46px 'Space Grotesk', sans-serif";
@@ -404,13 +435,22 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
 
             row.items.forEach(item => {
                 const cx = x + dotDiameter / 2;
-                ctx.fillStyle = item.color;
                 ctx.beginPath();
-                ctx.arc(cx, y, dotDiameter / 2, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+                if (item.isDefunct) {
+                    ctx.arc(cx, y, dotDiameter / 2 - 2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.strokeStyle = item.color;
+                    ctx.lineWidth = 7;
+                    ctx.stroke();
+                } else {
+                    ctx.arc(cx, y, dotDiameter / 2, 0, Math.PI * 2);
+                    ctx.fillStyle = item.color;
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
 
                 ctx.fillStyle = EXPORT_THEME.legendText;
                 ctx.fillText(item.displayLabel, x + dotDiameter + dotGap, y);
