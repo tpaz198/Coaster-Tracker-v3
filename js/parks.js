@@ -1114,20 +1114,31 @@ const ParksView = {
     },
 
     /**
-     * Renders the current Equal Earth map onto a detached 3200x1760 Electric Midnight
-     * Aurora PNG canvas without resizing or mutating the live DOM SVG.
+     * Renders the current Equal Earth map onto a detached 3200x1660 crisp white-background
+     * PNG canvas (matching the chart exports) while preserving the map's dark visual styling.
      */
     async renderMapToOffscreenCanvas() {
         const svgEl = Utils.getElement('parksMapSvg');
         if (!svgEl) return null;
 
+        if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch (_) {}
+        }
+
         const parks = this._parksCache.length ? this._parksCache : this.getParkSummaries();
         const stats = this.getStatsSummary(parks);
 
+        const finalW = 3200;
+        const finalH = 1660;
+        const mapW = 2960;
+        const mapH = Math.round(mapW * (MAP_H / MAP_W)); // 1238
+        const mapX = Math.round((finalW - mapW) / 2);    // 120
+        const mapY = 192;
+
         const clone = svgEl.cloneNode(true);
         clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-        clone.setAttribute('width', '2860');
-        clone.setAttribute('height', '1196');
+        clone.setAttribute('width', String(mapW));
+        clone.setAttribute('height', String(mapH));
         clone.setAttribute('viewBox', `0 0 ${MAP_W} ${MAP_H}`);
 
         const serialized = new XMLSerializer().serializeToString(clone);
@@ -1141,72 +1152,16 @@ const ParksView = {
             image.src = url;
         }).finally(() => URL.revokeObjectURL(url));
 
-        const finalW = 3200;
-        const finalH = 1660;
-        const outerPad = 90;
-        const cardW = finalW - outerPad * 2;
-        const cardH = finalH - outerPad * 2;
-
         const canvas = document.createElement('canvas');
         canvas.width = finalW;
         canvas.height = finalH;
         const ctx = canvas.getContext('2d');
 
-        // 1. Obsidian backdrop + dual-corner aurora glow + telemetry dot-grid
-        ctx.fillStyle = '#0b0e14';
+        // 1. Clean pure white background matching chart exports
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, finalW, finalH);
 
-        const glowTL = ctx.createRadialGradient(finalW * 0.15, 0, 40, finalW * 0.15, 0, finalW * 0.65);
-        glowTL.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
-        glowTL.addColorStop(1, 'rgba(11, 14, 20, 0)');
-        ctx.fillStyle = glowTL;
-        ctx.fillRect(0, 0, finalW, finalH);
-
-        const glowBR = ctx.createRadialGradient(finalW * 0.88, finalH * 0.95, 40, finalW * 0.88, finalH * 0.95, finalW * 0.60);
-        glowBR.addColorStop(0, 'rgba(99, 102, 241, 0.20)');
-        glowBR.addColorStop(1, 'rgba(11, 14, 20, 0)');
-        ctx.fillStyle = glowBR;
-        ctx.fillRect(0, 0, finalW, finalH);
-
-        ctx.fillStyle = 'rgba(148, 179, 224, 0.14)';
-        for (let gx = 28; gx < finalW; gx += 56) {
-            for (let gy = 28; gy < finalH; gy += 56) {
-                ctx.fillRect(gx, gy, 3, 3);
-            }
-        }
-
-        // 2. Elevated rounded dark-slate card
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-        ctx.shadowBlur = 48;
-        ctx.shadowOffsetY = 20;
-        drawRoundedRect(ctx, outerPad, outerPad, cardW, cardH, 38);
-        const cardGrad = ctx.createLinearGradient(outerPad, outerPad, outerPad, outerPad + cardH);
-        cardGrad.addColorStop(0, '#1a2233');
-        cardGrad.addColorStop(1, '#121722');
-        ctx.fillStyle = cardGrad;
-        ctx.fill();
-        ctx.restore();
-
-        // Top sky-to-indigo accent bar
-        ctx.save();
-        drawRoundedRect(ctx, outerPad, outerPad, cardW, cardH, 38);
-        ctx.clip();
-        const topBar = ctx.createLinearGradient(outerPad, outerPad, outerPad + cardW, outerPad);
-        topBar.addColorStop(0, '#38bdf8');
-        topBar.addColorStop(0.5, '#60a5fa');
-        topBar.addColorStop(1, '#818cf8');
-        ctx.fillStyle = topBar;
-        ctx.fillRect(outerPad, outerPad, cardW, 10);
-        ctx.restore();
-
-        // Card border
-        drawRoundedRect(ctx, outerPad, outerPad, cardW, cardH, 38);
-        ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // 3. Title Header
+        // 2. High-contrast dark title header
         const regionNames = {
             all: ' — North America & Europe',
             na: ' — North America',
@@ -1214,22 +1169,29 @@ const ParksView = {
             eu: ' — Europe'
         };
         const regionLabel = regionNames[this.activeRegion] || '';
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = "700 54px 'Space Grotesk', sans-serif";
+        ctx.fillStyle = '#0f172a';
+        ctx.font = "700 62px 'Space Grotesk', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`Parks Visited As Of ${window.currentYearStr}${regionLabel}`, finalW / 2, outerPad + 84);
+        ctx.fillText(`Parks Visited As Of ${window.currentYearStr}${regionLabel}`, finalW / 2, 106);
 
-        // 4. Draw High-DPI Equal Earth Map
-        const mapX = outerPad + 80;
-        const mapY = outerPad + 145;
-        ctx.drawImage(img, mapX, mapY, 2860, 1196);
+        // 3. Draw High-DPI Equal Earth Map (keeping its dark ocean & glowing pins) inside a crisp rounded frame
+        ctx.save();
+        drawRoundedRect(ctx, mapX, mapY, mapW, mapH, 26);
+        ctx.clip();
+        ctx.drawImage(img, mapX, mapY, mapW, mapH);
+        ctx.restore();
 
-        // 5. Bottom Summary Strip
+        drawRoundedRect(ctx, mapX, mapY, mapW, mapH, 26);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 4. High-contrast dark bottom summary strip
         const summaryText = `${stats.physicalParkCount} Parks Visited   •   ${stats.countryCount} Countries   •   ${stats.continentCount} Continents${stats.hasTraveling ? '   •   + Traveling' : ''}`;
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = "600 34px 'Space Grotesk', sans-serif";
-        ctx.fillText(summaryText, finalW / 2, outerPad + cardH - 64);
+        ctx.fillStyle = '#1e293b';
+        ctx.font = "600 42px 'Space Grotesk', sans-serif";
+        ctx.fillText(summaryText, finalW / 2, finalH - 104);
 
         return canvas;
     },

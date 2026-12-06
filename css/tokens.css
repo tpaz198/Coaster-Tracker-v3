@@ -48,16 +48,16 @@
   --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.58);
   --shadow-bold: 0 8px 24px rgba(14, 165, 233, 0.18);
 
-  /* Dramatic Dark-Mode State Tints (Cards, Rankings & Table) */
-  --new-credit-bg: rgba(16, 140, 94, 0.28);
-  --new-credit-border: #34d399;
-  --defunct-bg: rgba(220, 38, 68, 0.28);
-  --defunct-border: #fb7185;
+  /* Balanced Dark-Mode State Tints (Cards, Rankings & Table) */
+  --new-credit-bg: rgba(16, 130, 88, 0.18);
+  --new-credit-border: rgba(52, 211, 153, 0.65);
+  --defunct-bg: rgba(190, 40, 68, 0.18);
+  --defunct-border: rgba(244, 114, 134, 0.65);
 
   /* Header Stat Pills */
-  --credit-bg: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(59, 130, 246, 0.10) 100%);
-  --credit-border: rgba(125, 211, 252, 0.38);
-  --credit-text: #bae6fd;
+  --credit-bg: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+  --credit-border: #7dd3fc;
+  --credit-text: #ffffff;
 
   /* Active Toggle Controls */
   --toggle-bg: #38bdf8;

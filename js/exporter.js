@@ -1,25 +1,25 @@
 import { AppState, Utils, DOM } from './state.js';
 import { ChartManager, GeneralStats, Chart, OverTimeChart } from './charts.js';
 
-// js/exporter.js — Electric Midnight Sky-Blue Offscreen Canvas PNG & ZIP Export Pipeline (v2)
+// js/exporter.js — White-Background High-Readability Offscreen Canvas PNG & ZIP Export Pipeline
+// Renders every chart at a fixed 1600x900 logical layout @ 2x DPR (3200x1800 output)
+// so exports are crisp, readable, and 100% identical on both mobile and desktop.
 
 const EXPORT_THEME = {
-    canvasBg: '#0b0e14',
-    cardTop: '#1a2233',
-    cardBottom: '#121722',
-    cardBorder: 'rgba(125, 211, 252, 0.28)',
-    topBarStart: '#38bdf8',
-    topBarMid: '#60a5fa',
-    topBarEnd: '#818cf8',
-    glowPrimary: 'rgba(56, 189, 248, 0.24)',
-    glowSecondary: 'rgba(99, 102, 241, 0.20)',
-    dotColor: 'rgba(148, 179, 224, 0.14)',
-    titleColor: '#f8fafc',
-    axisTitleColor: '#f1f5f9',
-    tickColor: '#e2e8f0',
-    gridColor: 'rgba(148, 179, 224, 0.16)',
-    legendText: '#f1f5f9',
-    donutStroke: '#151b28'
+    canvasBg: '#ffffff',
+    titleColor: '#0f172a',
+    axisTitleColor: '#0f172a',
+    tickColor: '#1e293b',
+    axisBorderColor: '#64748b',
+    gridColor: 'rgba(100, 116, 139, 0.34)',
+    dividerColor: '#cbd5e1',
+    legendText: '#0f172a',
+    donutStroke: '#ffffff',
+    linePrimary: '#0284c7',
+    areaTop: 'rgba(2, 132, 199, 0.24)',
+    areaBottom: 'rgba(2, 132, 199, 0.02)',
+    scatterFill: 'rgba(14, 165, 233, 0.78)',
+    scatterBorder: '#0369a1'
 };
 
 function safeExtractChartStyles(chartInstance) {
@@ -49,84 +49,187 @@ function restoreChartStyles(chartInstance, orig) {
     }
 }
 
-function drawRoundedRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+function layoutOverTimeLegendRows(ctx, items, maxWidth) {
+    const rows = [];
+    const dotDiameter = 30;
+    const dotGap = 16;
+    const itemGap = 64;
+    const maxCols = 4;
+    let currentRow = [];
+    let currentWidth = 0;
+
+    items.forEach(item => {
+        const raw = String(item.label || '');
+        const displayLabel = raw.length > 30 ? raw.slice(0, 29) + '…' : raw;
+        const textWidth = ctx.measureText(displayLabel).width;
+        const itemWidth = dotDiameter + dotGap + textWidth;
+        const addedWidth = currentRow.length === 0 ? itemWidth : itemGap + itemWidth;
+
+        if (currentRow.length > 0 && (currentRow.length >= maxCols || currentWidth + addedWidth > maxWidth)) {
+            rows.push({ items: currentRow, width: currentWidth });
+            currentRow = [{ ...item, displayLabel, width: itemWidth }];
+            currentWidth = itemWidth;
+        } else {
+            currentRow.push({ ...item, displayLabel, width: itemWidth });
+            currentWidth += addedWidth;
+        }
+    });
+
+    if (currentRow.length > 0) {
+        rows.push({ items: currentRow, width: currentWidth });
+    }
+    return { rows, dotDiameter, dotGap, itemGap };
 }
 
 /**
- * Renders any active Chart.js instance onto a detached offscreen 1600x900 canvas
- * (scaled at 2x = 3200x1800) framed in the Electric Midnight Sky-Blue dark card
- * without resizing or mutating the live DOM chart.
+ * Renders any active Chart.js instance onto a detached offscreen 1600x900 logical canvas
+ * (rendered at 2x DPR = 3200x1800) on a clean white background with high-contrast dark
+ * typography, without resizing or mutating the live DOM chart.
  */
 async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     if (!chartInstance) return null;
 
-    const width = 1600;
-    const height = 900;
-    const scale = 2; // 3200x1800 crisp export resolution
-    const outerPad = 90;
-    const cardPad = 52;
+    if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (_) {}
+    }
 
-    // 1. Create detached offscreen chart canvas
+    const logicalWidth = 1600;
+    const logicalHeight = 900;
+    const scale = 2; // Chart.js devicePixelRatio=2 produces 3200x1800 crisp pixels
+    const chartPxW = logicalWidth * scale;
+    const chartPxH = logicalHeight * scale;
+    const padX = 80;
+    const padTop = 64;
+    const padBottom = 64;
+
+    // Set logical (1x) dimensions on canvas so Chart.js scales once by devicePixelRatio
     const offscreenChartCanvas = document.createElement('canvas');
-    offscreenChartCanvas.width = width * scale;
-    offscreenChartCanvas.height = height * scale;
+    offscreenChartCanvas.width = logicalWidth;
+    offscreenChartCanvas.height = logicalHeight;
+    offscreenChartCanvas.style.width = `${logicalWidth}px`;
+    offscreenChartCanvas.style.height = `${logicalHeight}px`;
 
-    const isDonut = chartInstance.config.type === 'doughnut';
-    const clonedData = {
-        labels: chartInstance.data.labels ? [...chartInstance.data.labels] : [],
-        datasets: chartInstance.data.datasets.map(ds => {
-            const isAreaLine = (ds.type === 'line' || chartInstance.config.type === 'line') && Boolean(ds.fill);
-            const clonedPoints = Array.isArray(ds.data)
-                ? ds.data.map(v => Array.isArray(v) ? [...v] : (v && typeof v === 'object' ? { ...v } : v))
-                : ds.data;
+    const chartType = chartInstance.config.type;
+    const isDonut = chartType === 'doughnut';
+    const isScatter = chartType === 'scatter';
+    const isComparisonBar = chartInstance === Chart.instance;
+    const srcOpts = chartInstance.options || {};
+
+    // Normalize labels so mobile & desktop always produce identical exports
+    let clonedLabels = chartInstance.data.labels ? [...chartInstance.data.labels] : [];
+    if (isComparisonBar) {
+        clonedLabels = clonedLabels.map(lbl => {
+            const flat = Array.isArray(lbl) ? lbl.join(' ') : String(lbl);
+            return Utils.wrapLabel(flat, 20);
+        });
+    }
+
+    const clonedDatasets = chartInstance.data.datasets.map(ds => {
+        const isLineDs = ds.type === 'line' || chartType === 'line';
+        const isAreaLine = isLineDs && Boolean(ds.fill);
+        const clonedPoints = Array.isArray(ds.data)
+            ? ds.data.map(v => Array.isArray(v) ? [...v] : (v && typeof v === 'object' ? { ...v } : v))
+            : ds.data;
+
+        if (isDonut) {
             return {
                 ...ds,
                 data: clonedPoints,
-                backgroundColor: isAreaLine
-                    ? ChartManager.createAreaGradient('rgba(56, 189, 248, 0.36)', 'rgba(59, 130, 246, 0.02)')
-                    : (Array.isArray(ds.backgroundColor) ? [...ds.backgroundColor] : ds.backgroundColor),
-                borderWidth: ds.borderWidth ? ds.borderWidth * 1.45 : ds.borderWidth,
-                pointRadius: ds.pointRadius ? ds.pointRadius * 1.45 : ds.pointRadius,
-                pointBorderColor: isDonut ? EXPORT_THEME.donutStroke : (ds.pointBorderColor || EXPORT_THEME.donutStroke),
-                borderColor: isDonut ? EXPORT_THEME.donutStroke : ds.borderColor
+                backgroundColor: Array.isArray(ds.backgroundColor) ? [...ds.backgroundColor] : ds.backgroundColor,
+                borderColor: EXPORT_THEME.donutStroke,
+                borderWidth: 3
             };
-        })
+        }
+
+        if (isScatter) {
+            return {
+                ...ds,
+                data: clonedPoints,
+                backgroundColor: EXPORT_THEME.scatterFill,
+                borderColor: EXPORT_THEME.scatterBorder,
+                pointRadius: 8.5,
+                pointBorderWidth: 1.8
+            };
+        }
+
+        if (isAreaLine) {
+            return {
+                ...ds,
+                data: clonedPoints,
+                borderColor: EXPORT_THEME.linePrimary,
+                backgroundColor: ChartManager.createAreaGradient(EXPORT_THEME.areaTop, EXPORT_THEME.areaBottom),
+                pointBackgroundColor: EXPORT_THEME.linePrimary,
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2.5,
+                borderWidth: 4.2,
+                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12)
+            };
+        }
+
+        if (isLineDs) {
+            return {
+                ...ds,
+                data: clonedPoints,
+                backgroundColor: Array.isArray(ds.backgroundColor) ? [...ds.backgroundColor] : ds.backgroundColor,
+                pointBackgroundColor: Array.isArray(ds.pointBackgroundColor) ? [...ds.pointBackgroundColor] : (ds.pointBackgroundColor || ds.borderColor),
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                borderWidth: 4.2,
+                pointRadius: Math.max(8.5, (ds.pointRadius || 8) * 1.12)
+            };
+        }
+
+        return {
+            ...ds,
+            data: clonedPoints,
+            backgroundColor: Array.isArray(ds.backgroundColor) ? [...ds.backgroundColor] : ds.backgroundColor
+        };
+    });
+
+    // Enforce desktop (top 8 + Other) slice breakdown on donuts even when triggered on mobile
+    if (isDonut && chartInstance._exportDetailKey && GeneralStats._exportDonutData?.[chartInstance._exportDetailKey]) {
+        const desktopDonut = GeneralStats._exportDonutData[chartInstance._exportDetailKey];
+        clonedLabels = [...desktopDonut.labels];
+        if (clonedDatasets[0]) {
+            clonedDatasets[0].data = [...desktopDonut.data];
+            clonedDatasets[0].backgroundColor = [...desktopDonut.colors];
+        }
+    }
+
+    const clonedData = {
+        labels: clonedLabels,
+        datasets: clonedDatasets
     };
 
-    const srcOpts = chartInstance.options;
     const exportOptions = {
         responsive: false,
         maintainAspectRatio: false,
         animation: false,
         devicePixelRatio: scale,
+        indexAxis: srcOpts.indexAxis,
         cutout: isDonut ? '58%' : undefined,
-        layout: isDonut ? { padding: 24 } : { padding: { top: 12, right: 24, bottom: 12, left: 12 } },
+        layout: isDonut
+            ? { padding: { top: 12, right: 24, bottom: 16, left: 24 } }
+            : { padding: { top: 8, right: 28, bottom: 12, left: 16 } },
         plugins: {
             legend: {
-                display: isDonut ? true : false,
+                display: isDonut,
                 position: 'right',
                 labels: {
                     color: EXPORT_THEME.legendText,
-                    boxWidth: 28,
-                    padding: 22,
+                    boxWidth: 24,
+                    padding: 20,
                     usePointStyle: true,
                     pointStyle: 'circle',
-                    font: { family: "'Space Grotesk', sans-serif", size: 26, weight: '600' }
+                    font: { family: "'Space Grotesk', sans-serif", size: 24, weight: '600' }
                 }
             },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),
                 text: srcOpts.plugins?.title?.text || '',
                 color: EXPORT_THEME.titleColor,
-                padding: { top: 6, bottom: 28 },
-                font: { family: "'Space Grotesk', sans-serif", size: 40, weight: '700' }
+                padding: { top: 4, bottom: 24 },
+                font: { family: "'Space Grotesk', sans-serif", size: 42, weight: '700' }
             }
         }
     };
@@ -136,146 +239,131 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         ['x', 'y'].forEach(axis => {
             const s = srcOpts.scales[axis];
             if (!s) return;
-            exportOptions.scales[axis] = {
-                ...s,
-                border: { color: EXPORT_THEME.cardBorder },
-                grid: s.grid ? { ...s.grid, color: s.grid.display === false ? 'transparent' : EXPORT_THEME.gridColor } : { color: EXPORT_THEME.gridColor },
-                title: s.title ? {
-                    ...s.title,
-                    color: EXPORT_THEME.axisTitleColor,
-                    font: { family: "'Space Grotesk', sans-serif", size: 28, weight: '700' }
-                } : undefined,
-                ticks: s.ticks ? {
-                    ...s.ticks,
+
+            const isLogX = axis === 'x' && s.type === 'logarithmic';
+            const tickFontSize = (isComparisonBar && axis === 'x') ? 20 : (isLogX ? 22 : 24);
+            const showGrid = s.grid ? s.grid.display !== false : true;
+
+            const scaleCfg = {
+                border: { color: EXPORT_THEME.axisBorderColor, width: 1.5 },
+                grid: {
+                    display: showGrid,
+                    color: showGrid ? EXPORT_THEME.gridColor : 'transparent',
+                    lineWidth: 1
+                },
+                ticks: {
                     color: EXPORT_THEME.tickColor,
-                    font: { family: "'Space Grotesk', sans-serif", size: axis === 'x' ? 22 : 24, weight: '600' }
-                } : undefined
+                    padding: 8,
+                    font: { family: "'Space Grotesk', sans-serif", size: tickFontSize, weight: '600' }
+                }
             };
+
+            if (s.type !== undefined) scaleCfg.type = s.type;
+            if (s.min !== undefined) scaleCfg.min = s.min;
+            if (s.max !== undefined) scaleCfg.max = s.max;
+            if (s.reverse !== undefined) scaleCfg.reverse = s.reverse;
+            if (s.beginAtZero !== undefined) scaleCfg.beginAtZero = s.beginAtZero;
+            if (typeof s.afterBuildTicks === 'function') scaleCfg.afterBuildTicks = s.afterBuildTicks;
+
+            if (s.title && s.title.display) {
+                scaleCfg.title = {
+                    display: true,
+                    text: s.title.text || '',
+                    color: EXPORT_THEME.axisTitleColor,
+                    padding: { top: 10, bottom: 10 },
+                    font: { family: "'Space Grotesk', sans-serif", size: 30, weight: '700' }
+                };
+            }
+
+            if (s.ticks) {
+                if (typeof s.ticks.callback === 'function') scaleCfg.ticks.callback = s.ticks.callback;
+                if (s.ticks.autoSkip !== undefined) scaleCfg.ticks.autoSkip = s.ticks.autoSkip;
+                if (s.ticks.maxRotation !== undefined) scaleCfg.ticks.maxRotation = s.ticks.maxRotation;
+                if (s.ticks.minRotation !== undefined) scaleCfg.ticks.minRotation = s.ticks.minRotation;
+            }
+
+            if (isComparisonBar && axis === 'x') {
+                scaleCfg.ticks.autoSkip = false;
+                scaleCfg.ticks.maxRotation = 45;
+                scaleCfg.ticks.minRotation = 45;
+            }
+
+            exportOptions.scales[axis] = scaleCfg;
         });
     }
 
     const tempChart = new window.ChartJS(offscreenChartCanvas.getContext('2d'), {
-        type: chartInstance.config.type,
+        type: chartType,
         data: clonedData,
         options: exportOptions
     });
 
-    // 2. Calculate optional native 2D legend height for OverTime multi-ride filter view
+    // Calculate centered multi-row legend for Over Time (Filters) view
     const hasCustomLegend = isOverTime && OverTimeChart.sourceMode === 'filters' && clonedData.datasets.length > 0;
     const legendItems = hasCustomLegend
-        ? clonedData.datasets.map(ds => ({ label: ds.label || '', color: ds.borderColor || '#38bdf8' }))
+        ? clonedData.datasets.map(ds => ({ label: ds.label || '', color: ds.borderColor || '#0284c7' }))
         : [];
-    const cols = 4;
-    const legendRows = hasCustomLegend ? Math.ceil(legendItems.length / cols) : 0;
-    const legendRowHeight = 66;
-    const extraLegendHeight = hasCustomLegend ? (legendRows * legendRowHeight + 76) : 0;
 
-    // 3. Composite onto Electric Midnight Aurora card canvas
-    const cardWidth = offscreenChartCanvas.width + (cardPad * 2);
-    const cardHeight = offscreenChartCanvas.height + (cardPad * 2) + extraLegendHeight;
+    const legendFont = "600 42px 'Space Grotesk', sans-serif";
+    const legendRowHeight = 76;
+    let legendLayout = null;
+    let extraLegendHeight = 0;
+
+    if (hasCustomLegend) {
+        const measureCanvas = document.createElement('canvas');
+        const mCtx = measureCanvas.getContext('2d');
+        mCtx.font = legendFont;
+        legendLayout = layoutOverTimeLegendRows(mCtx, legendItems, chartPxW - 40);
+        extraLegendHeight = 24 + 58 + (legendLayout.rows.length - 1) * legendRowHeight + 36;
+    }
 
     const finalCanvas = document.createElement('canvas');
-    finalCanvas.width = cardWidth + (outerPad * 2);
-    finalCanvas.height = cardHeight + (outerPad * 2);
+    finalCanvas.width = chartPxW + padX * 2;
+    finalCanvas.height = padTop + chartPxH + extraLegendHeight + padBottom;
 
     const ctx = finalCanvas.getContext('2d');
 
-    // Obsidian base canvas
+    // Solid white background
     ctx.fillStyle = EXPORT_THEME.canvasBg;
     ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
 
-    // Dual-corner aurora atmosphere
-    const glowTL = ctx.createRadialGradient(
-        finalCanvas.width * 0.15, 0, 40,
-        finalCanvas.width * 0.15, 0, finalCanvas.width * 0.65
-    );
-    glowTL.addColorStop(0, EXPORT_THEME.glowPrimary);
-    glowTL.addColorStop(1, 'rgba(11, 14, 20, 0)');
-    ctx.fillStyle = glowTL;
-    ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+    // Draw high-DPI chart at exact 3200x1800 target dimensions
+    ctx.drawImage(offscreenChartCanvas, padX, padTop, chartPxW, chartPxH);
 
-    const glowBR = ctx.createRadialGradient(
-        finalCanvas.width * 0.88, finalCanvas.height * 0.95, 40,
-        finalCanvas.width * 0.88, finalCanvas.height * 0.95, finalCanvas.width * 0.60
-    );
-    glowBR.addColorStop(0, EXPORT_THEME.glowSecondary);
-    glowBR.addColorStop(1, 'rgba(11, 14, 20, 0)');
-    ctx.fillStyle = glowBR;
-    ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
-
-    // Subtle telemetry dot-grid on outer backdrop
-    ctx.fillStyle = EXPORT_THEME.dotColor;
-    for (let gx = 28; gx < finalCanvas.width; gx += 56) {
-        for (let gy = 28; gy < finalCanvas.height; gy += 56) {
-            ctx.fillRect(gx, gy, 3, 3);
-        }
-    }
-
-    // Elevated rounded dark-slate card
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-    ctx.shadowBlur = 48;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 20;
-    drawRoundedRect(ctx, outerPad, outerPad, cardWidth, cardHeight, 38);
-    const cardGrad = ctx.createLinearGradient(outerPad, outerPad, outerPad, outerPad + cardHeight);
-    cardGrad.addColorStop(0, EXPORT_THEME.cardTop);
-    cardGrad.addColorStop(1, EXPORT_THEME.cardBottom);
-    ctx.fillStyle = cardGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Vibrant sky-to-indigo accent ribbon clipped to top edge of card
-    ctx.save();
-    drawRoundedRect(ctx, outerPad, outerPad, cardWidth, cardHeight, 38);
-    ctx.clip();
-    const topBarGrad = ctx.createLinearGradient(outerPad, outerPad, outerPad + cardWidth, outerPad);
-    topBarGrad.addColorStop(0, EXPORT_THEME.topBarStart);
-    topBarGrad.addColorStop(0.5, EXPORT_THEME.topBarMid);
-    topBarGrad.addColorStop(1, EXPORT_THEME.topBarEnd);
-    ctx.fillStyle = topBarGrad;
-    ctx.fillRect(outerPad, outerPad, cardWidth, 10);
-    ctx.restore();
-
-    // Luminous card border
-    drawRoundedRect(ctx, outerPad, outerPad, cardWidth, cardHeight, 38);
-    ctx.strokeStyle = EXPORT_THEME.cardBorder;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Draw high-DPI chart inside the card
-    ctx.drawImage(offscreenChartCanvas, outerPad + cardPad, outerPad + cardPad);
-
-    // Optional native 2D dark-mode legend strip for Over Time multi-ride charts
-    if (hasCustomLegend) {
-        const dividerY = outerPad + cardPad + offscreenChartCanvas.height + 18;
-        ctx.strokeStyle = EXPORT_THEME.gridColor;
+    // Draw centered high-readability legend for Over Time multi-ride exports
+    if (hasCustomLegend && legendLayout) {
+        const dividerY = padTop + chartPxH + 24;
+        ctx.strokeStyle = EXPORT_THEME.dividerColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(outerPad + cardPad, dividerY);
-        ctx.lineTo(outerPad + cardWidth - cardPad, dividerY);
+        ctx.moveTo(padX, dividerY);
+        ctx.lineTo(finalCanvas.width - padX, dividerY);
         ctx.stroke();
 
-        const startY = dividerY + 54;
-        const innerWidth = cardWidth - (cardPad * 2);
-        const colWidth = innerWidth / Math.min(cols, legendItems.length);
-        ctx.font = "600 32px 'Space Grotesk', sans-serif";
+        const startY = dividerY + 58;
+        ctx.font = legendFont;
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
-        legendItems.forEach((item, idx) => {
-            const r = Math.floor(idx / cols);
-            const c = idx % cols;
-            const x = outerPad + cardPad + c * colWidth + 24;
-            const y = startY + r * legendRowHeight;
+        const { rows, dotDiameter, dotGap, itemGap } = legendLayout;
+        rows.forEach((row, rIdx) => {
+            let x = (finalCanvas.width - row.width) / 2;
+            const y = startY + rIdx * legendRowHeight;
 
-            ctx.fillStyle = item.color;
-            ctx.beginPath();
-            ctx.arc(x, y, 13, 0, Math.PI * 2);
-            ctx.fill();
+            row.items.forEach(item => {
+                const cx = x + dotDiameter / 2;
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.arc(cx, y, dotDiameter / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
 
-            ctx.fillStyle = EXPORT_THEME.legendText;
-            const labelText = item.label.length > 22 ? item.label.slice(0, 22) + '...' : item.label;
-            ctx.fillText(labelText, x + 28, y);
+                ctx.fillStyle = EXPORT_THEME.legendText;
+                ctx.fillText(item.displayLabel, x + dotDiameter + dotGap, y);
+                x += item.width + itemGap;
+            });
         });
     }
 
@@ -333,6 +421,7 @@ async function downloadGeneralChartsZip() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 Object.assign(window, { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip });

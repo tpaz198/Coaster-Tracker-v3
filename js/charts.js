@@ -136,8 +136,8 @@ const GeneralStats = {
                     tension: 0.35,
                     fill: 'start',
                     backgroundColor: ChartManager.createAreaGradient('rgba(56, 189, 248, 0.36)', 'rgba(59, 130, 246, 0.02)'),
-                    pointRadius: 6,
-                    pointHoverRadius: 9,
+                    pointRadius: 8,
+                    pointHoverRadius: 11,
                     pointBorderWidth: 2.5
                 }]
             },
@@ -207,6 +207,10 @@ const GeneralStats = {
         this.newMfrBreakdownInstance = new window.ChartJS(Utils.getElement('newCreditManufacturerBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('New Credit Manufacturer Breakdown', 'newMfr') });
         this.parkBreakdownInstance = new window.ChartJS(Utils.getElement('parkBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('Park Breakdown', 'park') });
         this.newParkBreakdownInstance = new window.ChartJS(Utils.getElement('newCreditParkBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('New Credit Park Breakdown', 'newPark') });
+        this.mfrBreakdownInstance._exportDetailKey = 'mfr';
+        this.newMfrBreakdownInstance._exportDetailKey = 'newMfr';
+        this.parkBreakdownInstance._exportDetailKey = 'park';
+        this.newParkBreakdownInstance._exportDetailKey = 'newPark';
 
         this.ageDistributionInstance = new window.ChartJS(Utils.getElement('ageDistributionChart').getContext('2d'), {
             type: 'bar',
@@ -359,10 +363,10 @@ const GeneralStats = {
             }
         });
 
-        const processDonutData = (counts, maxDisplay, detailKey) => {
+        const processDonutData = (counts, maxDisplay, detailKey, recordOther = true) => {
             const sortedEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
             let lbls = [], vals = [], other = 0;
-            this._otherDetails[detailKey] = [];
+            if (recordOther) this._otherDetails[detailKey] = [];
 
             sortedEntries.forEach(([key, count], idx) => {
                 if (idx < maxDisplay) {
@@ -370,7 +374,7 @@ const GeneralStats = {
                     vals.push(count);
                 } else {
                     other += count;
-                    this._otherDetails[detailKey].push({ name: key, count });
+                    if (recordOther) this._otherDetails[detailKey].push({ name: key, count });
                 }
             });
 
@@ -398,6 +402,14 @@ const GeneralStats = {
 
         const isMobile = window.innerWidth <= 768;
         const maxDisplay = isMobile ? 5 : 8;
+
+        // Always cache desktop (top 8 + Other) donut slices so mobile & desktop exports are identical
+        this._exportDonutData = {
+            mfr: processDonutData(mfrCounts, 8, 'mfr', false),
+            newMfr: processDonutData(newMfrCounts, 8, 'newMfr', false),
+            park: processDonutData(parkCounts, 8, 'park', false),
+            newPark: processDonutData(newParkCounts, 8, 'newPark', false)
+        };
 
         applyDonutData(this.mfrBreakdownInstance, processDonutData(mfrCounts, maxDisplay, 'mfr'), 'Manufacturer Breakdown');
         applyDonutData(this.newMfrBreakdownInstance, processDonutData(newMfrCounts, maxDisplay, 'newMfr'), 'New Credit Manufacturer Breakdown');
@@ -888,7 +900,7 @@ const OverTimeChart = {
                     _baseIdx: id,
                     data: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
                     _originalData: this.mode === 'rating' ? rideData.map(d => d.rating) : (this.useWeightedRanking ? rideData.map(d => d.weightedRanking) : rideData.map(d => d.ranking)),
-                    borderColor: color, pointBackgroundColor: color, pointBorderColor: cardBg, pointBorderWidth: 2, borderWidth: 3.5, tension: 0.3, fill: false, pointRadius: 6, pointHoverRadius: 9, spanGaps: true
+                    borderColor: color, pointBackgroundColor: color, pointBorderColor: cardBg, pointBorderWidth: 2, borderWidth: 3.5, tension: 0.3, fill: false, pointRadius: 8, pointHoverRadius: 11, spanGaps: true
                 };
             });
 
@@ -972,8 +984,8 @@ const OverTimeChart = {
                 borderWidth: 3.5,
                 tension: 0.35,
                 fill: 'start',
-                pointRadius: 6.5,
-                pointHoverRadius: 9.5,
+                pointRadius: 8.5,
+                pointHoverRadius: 11.5,
                 spanGaps: isRide
             }];
 

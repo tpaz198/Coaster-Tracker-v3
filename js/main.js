@@ -12,13 +12,7 @@ import './parks.js';
 
 // --- HYBRID SERVERLESS ARCHITECTURE ---
 
-// --- INITIALIZE MOBILE DRAG & DROP ---
-if (typeof MobileDragDrop !== 'undefined') MobileDragDrop.polyfill({
-    // This allows the screen to scroll safely while you are dragging an item
-    dragImageTranslateOverride: MobileDragDrop.scrollBehaviourDragImageTranslateOverride
-});
-// Required to prevent iOS Safari from canceling the drag event
-window.addEventListener('touchmove', function() {}, {passive: false});
+// Rankings drag-and-drop is handled by SortableJS (with pointer fallback) in js/render.js
 
 
 
@@ -463,30 +457,7 @@ function setupEventListeners() {
         });
     })();
     
-const rankingsList = Utils.getElement('rankingsList');
-    if (rankingsList) {
-        rankingsList.addEventListener('dragover', (e) => {
-            const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-            if (parseInt(currentYearStr) !== latestYear) return;
-            e.preventDefault();
-            const placeholder = rankingsList.querySelector('.placeholder');
-            if (!placeholder) return;
-            const afterElement = getDragAfterElement(rankingsList, e.clientY);
-            if (afterElement == null) {
-                rankingsList.appendChild(placeholder);
-            } else {
-                rankingsList.insertBefore(placeholder, afterElement);
-            }
-        });
-        rankingsList.addEventListener('dragenter', (e) => {
-            const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-            if (parseInt(currentYearStr) === latestYear) e.preventDefault();
-        });
-        rankingsList.addEventListener('drop', (e) => {
-            const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-            if (parseInt(currentYearStr) === latestYear) e.preventDefault();
-        });
-    }
+
 
     Utils.getElement('detailModal').addEventListener('click', (e) => { if (e.target.id === 'detailModal') Modals.closeDetail(); });
     Utils.getElement('addCoasterModal').addEventListener('click', (e) => { if (e.target.id === 'addCoasterModal') Modals.closeAddCoaster(); });

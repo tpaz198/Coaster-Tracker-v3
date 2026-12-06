@@ -22,7 +22,7 @@ const Stats = {
     },
     autoFitStatBoxes() {
         const boxes = [Utils.getElement('creditCount'), Utils.getElement('averageRating')];
-        const maxFontSize = window.innerWidth <= 768 ? 16 : 20;
+        const maxFontSize = window.innerWidth <= 768 ? 17 : 22;
         const minFontSize = 10;
         const sizes = boxes.map(box => {
             box.style.fontSize = maxFontSize + 'px';
@@ -317,9 +317,79 @@ const Render = {
         }, 50);
     },
 
+    _teardownRankingsDrag(list) {
+        if (this._sortableInstance) {
+            this._sortableInstance.destroy();
+            this._sortableInstance = null;
+        }
+        if (this._pointerDragCleanup) {
+            this._pointerDragCleanup();
+            this._pointerDragCleanup = null;
+        }
+        if (list) list.classList.remove('is-reordering');
+    },
+
+    _initPointerFallback(list) {
+        let draggedRow = null;
+        let activePointerId = null;
+
+        const onPointerDown = (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            const handle = e.target.closest('.drag-handle');
+            if (!handle) return;
+            const row = handle.closest('.ranking-row');
+            if (!row || !list.contains(row)) return;
+
+            e.preventDefault();
+            draggedRow = row;
+            activePointerId = e.pointerId;
+            try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+            row.classList.add('dragging');
+            list.classList.add('is-reordering');
+        };
+
+        const onPointerMove = (e) => {
+            if (!draggedRow || e.pointerId !== activePointerId) return;
+            e.preventDefault();
+
+            const edge = 80;
+            if (e.clientY < edge) window.scrollBy(0, -14);
+            else if (e.clientY > window.innerHeight - edge) window.scrollBy(0, 14);
+
+            const afterElement = getDragAfterElement(list, e.clientY);
+            if (afterElement == null) {
+                list.appendChild(draggedRow);
+            } else if (afterElement !== draggedRow) {
+                list.insertBefore(draggedRow, afterElement);
+            }
+        };
+
+        const finishDrag = (e) => {
+            if (!draggedRow || (e && e.pointerId !== activePointerId)) return;
+            draggedRow.classList.remove('dragging');
+            list.classList.remove('is-reordering');
+            draggedRow = null;
+            activePointerId = null;
+            RankingsSync.updateFromVisualOrder();
+        };
+
+        list.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
+        window.addEventListener('pointerup', finishDrag);
+        window.addEventListener('pointercancel', finishDrag);
+
+        this._pointerDragCleanup = () => {
+            list.removeEventListener('pointerdown', onPointerDown);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', finishDrag);
+            window.removeEventListener('pointercancel', finishDrag);
+        };
+    },
+
     rankings() {
         const list = Utils.getElement('rankingsList');
         const noRankings = Utils.getElement('noRankings');
+        this._teardownRankingsDrag(list);
         list.innerHTML = '';
         
         const rankedCoasters = AppState.coasters
@@ -345,8 +415,9 @@ const Render = {
             
             const row = document.createElement('div');
             row.className = 'ranking-row';
-            row.dataset.id = coaster.id; 
-            row.draggable = isCurrentYear;
+            row.dataset.id = coaster.id;
+            // Keep native HTML5 draggable false so SortableJS forceFallback & touch scroll never conflict
+            row.setAttribute('draggable', 'false');
             
             let itemClasses = 'ranking-item';
             if (coaster.newCredit) itemClasses += ' new-credit';
@@ -361,27 +432,43 @@ const Render = {
                     </div>
                     ${rating > 0 ? `<div class="ranking-rating" style="color: ${ratingColor};">${rating.toFixed(2)}</div>` : ''}
                 </div>
-                ${isCurrentYear ? `<div class="drag-handle" title="Drag to reorder"></div>` : ''}
+                ${isCurrentYear ? `<div class="drag-handle" title="Drag to reorder" aria-label="Drag to reorder"></div>` : ''}
             `;
             fragment.appendChild(row);
         });
         
         list.appendChild(fragment);
 
-        // Configure SortableJS instance for touch & desktop reordering
+        if (!isCurrentYear) return;
+
+        // Configure SortableJS with forceFallback for reliable Desktop mouse + Mobile touch reordering
         if (typeof window.Sortable !== 'undefined') {
-            if (this._sortableInstance) {
-                this._sortableInstance.destroy();
-            }
             this._sortableInstance = window.Sortable.create(list, {
                 animation: 150,
                 handle: '.drag-handle',
-                disabled: !isCurrentYear,
-                ghostClass: 'dragging',
-                onEnd: () => {
-                    RankingsSync.updateFromVisualOrder();
+                draggable: '.ranking-row',
+                forceFallback: true,
+                fallbackTolerance: 3,
+                ghostClass: 'sortable-ghost',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'dragging',
+                scroll: true,
+                scrollSensitivity: 80,
+                scrollSpeed: 16,
+                bubbleScroll: true,
+                onStart: () => {
+                    list.classList.add('is-reordering');
+                },
+                onEnd: (evt) => {
+                    list.classList.remove('is-reordering');
+                    if (evt.oldIndex !== evt.newIndex) {
+                        RankingsSync.updateFromVisualOrder();
+                    }
                 }
             });
+        } else {
+            // Offline PWA fallback using Pointer Events if SortableJS CDN is unavailable
+            this._initPointerFallback(list);
         }
     }
 };
@@ -407,8 +494,10 @@ const RankingsSync = {
         });
         
         if (hasChanges) {
+            const prevScrollY = window.scrollY;
             await saveProfileToLocal();
             refreshDataForYear(currentYearStr);
+            requestAnimationFrame(() => window.scrollTo(0, prevScrollY));
         }
     }
 };
