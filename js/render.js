@@ -1,5 +1,5 @@
 import { COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
-import { GeneralStats, Chart, OverTimeChart } from './charts.js';
+import { GeneralStats, TopRankedStats, Chart, OverTimeChart } from './charts.js';
 
 // js/render.js — Lazy DOM Rendering, Event Delegation, Stats & SortableJS Rankings Sync
 
@@ -60,6 +60,7 @@ const Filters = {
             if (type && coaster.type !== type) return false;
             if (status && coaster.status !== status) return false;
             if (minRating > 0 && coaster.rating < minRating) return false;
+            if (AppState.newCreditsOnly && !coaster.newCredit) return false;
             return true;
         });
         this.sortCards();
@@ -82,7 +83,31 @@ const Filters = {
         });
         AppState.filtered = [...ranked, ...unranked];
     },
-    togglePanel() { Utils.getElement('filterPanel').classList.toggle('active'); }
+    togglePanel() { Utils.getElement('filterPanel').classList.toggle('active'); },
+    toggleNewCredits() {
+        AppState.newCreditsOnly = !AppState.newCreditsOnly;
+        const btn = Utils.getElement('filterNewCreditsBtn');
+        if (btn) {
+            btn.classList.toggle('active', AppState.newCreditsOnly);
+            btn.setAttribute('aria-pressed', String(AppState.newCreditsOnly));
+        }
+        this.apply();
+    },
+    reset() {
+        const search = Utils.getElement('searchInput');
+        if (search) search.value = '';
+        ['filterContinent', 'tableFilterContinent', 'filterPark', 'filterManufacturer', 'filterCategory', 'filterType', 'filterStatus', 'filterRating'].forEach(id => {
+            const el = Utils.getElement(id);
+            if (el) el.value = '';
+        });
+        AppState.newCreditsOnly = false;
+        const newBtn = Utils.getElement('filterNewCreditsBtn');
+        if (newBtn) {
+            newBtn.classList.remove('active');
+            newBtn.setAttribute('aria-pressed', 'false');
+        }
+        this.apply();
+    }
 };
 
 const Render = {
@@ -108,6 +133,7 @@ const Render = {
         } else if (tab === 'statistics') {
             if (typeof window._syncChartAspect === 'function') window._syncChartAspect();
             if (typeof GeneralStats !== 'undefined' && GeneralStats.instance) GeneralStats.update();
+            if (typeof TopRankedStats !== 'undefined' && TopRankedStats.newCreditsInstance) TopRankedStats.update();
             if (typeof Chart !== 'undefined' && Chart.instance) Chart.update();
             if (typeof OverTimeChart !== 'undefined' && OverTimeChart.instance) OverTimeChart.update();
         }

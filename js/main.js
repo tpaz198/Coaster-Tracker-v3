@@ -1,5 +1,5 @@
 import { COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
-import { GeneralStats, Chart, OverTimeChart } from './charts.js';
+import { GeneralStats, TopRankedStats, Chart, OverTimeChart } from './charts.js';
 
 // js/main.js — Application Entry Point & Event Listeners
 
@@ -305,23 +305,32 @@ function setupEventListeners() {
         btn.addEventListener('click', () => {
             Utils.getElements('[data-stats-level]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            
+
             const level = btn.dataset.statsLevel;
             const generalView = Utils.getElement('generalStatsView');
+            const topRankedView = Utils.getElement('topRankedStatsView');
             const specificView = Utils.getElement('specificStatsView');
-            
-            if (level === 'general') {
-                generalView.style.display = 'block';
-                specificView.style.display = 'none';
-                window._syncChartAspect();
-                if (GeneralStats.instance) GeneralStats.update();
-            } else {
-                generalView.style.display = 'none';
-                specificView.style.display = 'block';
-                window._syncChartAspect();
+
+            generalView.style.display = (level === 'general') ? 'block' : 'none';
+            if (topRankedView) topRankedView.style.display = (level === 'topRanked') ? 'block' : 'none';
+            specificView.style.display = (level === 'specific') ? 'block' : 'none';
+
+            window._syncChartAspect();
+            if (level === 'general' && GeneralStats.instance) {
+                GeneralStats.update();
+            } else if (level === 'topRanked' && TopRankedStats.newCreditsInstance) {
+                TopRankedStats.update();
+            } else if (level === 'specific') {
                 if (Chart.instance) Chart.update();
                 if (OverTimeChart.instance) OverTimeChart.update();
             }
+        });
+    });
+    Utils.getElements('[data-top-tier]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            Utils.getElements('[data-top-tier]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            TopRankedStats.setTier(parseInt(btn.dataset.topTier, 10));
         });
     });
     Utils.getElements('[data-ot-mode]').forEach(btn => { btn.addEventListener('click', () => { Utils.getElements('[data-ot-mode]').forEach(b => b.classList.remove('active')); btn.classList.add('active'); OverTimeChart.setMode(btn.dataset.otMode); }); });
@@ -361,6 +370,7 @@ function setupEventListeners() {
     Utils.getElements('.ot-chart-limit-btn').forEach(btn => { btn.addEventListener('click', () => { OverTimeChart.otLimit = parseInt(btn.dataset.limit); Utils.getElements('.ot-chart-limit-btn').forEach(b => { b.classList.remove('btn-primary', 'active'); b.classList.add('btn-secondary'); }); btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary', 'active'); if (OverTimeChart.sourceMode === 'filters') OverTimeChart.update(); }); });
     ['statsContinent', 'statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => { updateCascadingFilters('statsPark', 'statsManufacturer', 'statsCategory', 'statsType', 'statsStatus', 'statsContinent'); Chart.update(); }); });
     Utils.getElement('downloadGeneralChart')?.addEventListener('click', () => downloadGeneralChartsZip());
+    Utils.getElement('downloadTopRankedChart')?.addEventListener('click', () => downloadTopRankedChartsZip());
     Utils.getElement('downloadComparisonChart')?.addEventListener('click', () => { downloadChart(Chart.instance, false); });
     Utils.getElement('downloadOverTimeChart')?.addEventListener('click', () => { downloadChart(OverTimeChart.instance, true); });
     Utils.getElement('editCoasterBtn').addEventListener('click', () => Modals.editCoasterDetails());
@@ -383,6 +393,8 @@ function setupEventListeners() {
     
     Utils.getElement('searchInput').addEventListener('input', () => Filters.apply());
     Utils.getElement('filterToggle').addEventListener('click', () => Filters.togglePanel());
+    Utils.getElement('filterNewCreditsBtn')?.addEventListener('click', () => Filters.toggleNewCredits());
+    Utils.getElement('creditsRefreshBtn')?.addEventListener('click', () => Filters.reset());
     ['filterContinent', 'filterPark', 'filterManufacturer', 'filterCategory', 'filterType', 'filterStatus', 'filterRating'].forEach(id => { Utils.getElement(id)?.addEventListener('change', () => Filters.apply()); });
     Utils.getElement('tableFilterContinent')?.addEventListener('change', (e) => { const fc = Utils.getElement('filterContinent'); if (fc) fc.value = e.target.value; Filters.apply(); });
     Utils.getElement('addCoasterBtn').addEventListener('click', () => Modals.showAddCoaster());
@@ -573,6 +585,7 @@ async function init() {
     setupEventListeners();
     if (typeof window.ParksView !== 'undefined') window.ParksView.initControls();
     GeneralStats.initialize();
+    TopRankedStats.initialize();
     Chart.initialize();
     window._syncChartAspect();
     Spreadsheet.initialize();

@@ -10,6 +10,64 @@ window.hasUnsavedChanges = false;
 window.dragHideTimeout = null;
 window.activeAutocomplete = [];
 
+const CANONICAL_CATEGORIES = [
+    'Wooden',
+    'Hybrid',
+    'Launched',
+    'Non-Inverting Steel',
+    'Inverting Steel',
+    'Spinning',
+    'Shuttle',
+    'Other'
+];
+
+const CATEGORY_CONSOLIDATION_MAP = {
+    'wooden': 'Wooden',
+    'wooden coaster': 'Wooden',
+    'hybrid': 'Hybrid',
+    'hybrid coaster': 'Hybrid',
+    'mine train': 'Hybrid',
+    'launched': 'Launched',
+    'launch': 'Launched',
+    'launch coaster': 'Launched',
+    'non-inverting steel': 'Non-Inverting Steel',
+    'non-inverting steel coaster': 'Non-Inverting Steel',
+    'hyper': 'Non-Inverting Steel',
+    'hypercoaster': 'Non-Inverting Steel',
+    'giga': 'Non-Inverting Steel',
+    'giga coaster': 'Non-Inverting Steel',
+    'wild mouse': 'Non-Inverting Steel',
+    'powered': 'Non-Inverting Steel',
+    'powered coaster': 'Non-Inverting Steel',
+    'suspended': 'Non-Inverting Steel',
+    'suspended coaster': 'Non-Inverting Steel',
+    'kiddie': 'Non-Inverting Steel',
+    'kiddie coaster': 'Non-Inverting Steel',
+    'family coaster': 'Non-Inverting Steel',
+    'steeplechase': 'Non-Inverting Steel',
+    'inverting steel': 'Inverting Steel',
+    'looper': 'Inverting Steel',
+    'inverted': 'Inverting Steel',
+    'inverted coaster': 'Inverting Steel',
+    'flying': 'Inverting Steel',
+    'flying coaster': 'Inverting Steel',
+    'dive': 'Inverting Steel',
+    'dive coaster': 'Inverting Steel',
+    'wing': 'Inverting Steel',
+    'wing coaster': 'Inverting Steel',
+    'spinning': 'Spinning',
+    'spinning coaster': 'Spinning',
+    'free spin': 'Spinning',
+    'fourth dimension': 'Spinning',
+    'fourth dimension coaster': 'Spinning',
+    'shuttle': 'Shuttle',
+    'shuttle coaster': 'Shuttle',
+    'other': 'Other',
+    'bobsled': 'Other',
+    'water': 'Other',
+    'water coaster': 'Other'
+};
+
 const COLUMN_KEY_MAP = {
     'Ride': 'name',
     'Park': 'park',
@@ -31,6 +89,7 @@ const AppState = {
     coasters: [],
     filtered: [],
     editing: null,
+    newCreditsOnly: false,
     chartLimit: 5,
     sort: [],
     activeTab: 'credits',
@@ -136,6 +195,11 @@ const Utils = {
         if (parts.length === 0) return `Top ${displayCount} Coasters`;
         return `Top ${displayCount} ${parts.join(' ')} Coasters`;
     },
+    normalizeCategory(cat) {
+        if (!cat) return '';
+        const trimmed = String(cat).trim();
+        return CATEGORY_CONSOLIDATION_MAP[trimmed.toLowerCase()] || trimmed;
+    },
     parseRating(value) { return parseFloat(value) || 0; }
 };
 
@@ -154,6 +218,7 @@ const DOM = {
     populateSelectByFrequency(selectId, field, placeholder = 'All') {
         const select = Utils.getElement(selectId);
         if (!select) return;
+        const prevValue = select.value;
         const key = COLUMN_KEY_MAP[field] || field;
         const frequency = {};
         AppState.coasters.forEach(coaster => {
@@ -169,6 +234,9 @@ const DOM = {
             option.textContent = `${displayLabel} (${frequency[opt]})`;
             select.appendChild(option);
         });
+        if (prevValue && sorted.includes(prevValue)) {
+            select.value = prevValue;
+        }
     },
     populateYearSelect(selectId, start, end, descending = true) {
         const select = typeof selectId === 'string' ? Utils.getElement(selectId) : selectId;
@@ -208,5 +276,5 @@ const DOM = {
     }
 };
 
-Object.assign(window, { COLUMN_KEY_MAP, AppState, Utils, DOM });
-export { COLUMN_KEY_MAP, AppState, Utils, DOM };
+Object.assign(window, { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM });
+export { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM };

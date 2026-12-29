@@ -338,6 +338,28 @@ h1 {
   box-shadow: 0 4px 14px rgba(56, 189, 248, 0.18);
 }
 
+.new-credit-filter-btn.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34) 0%, rgba(5, 150, 105, 0.28) 100%);
+  color: #a7f3d0 !important;
+  border-color: rgba(74, 222, 128, 0.72);
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(167, 243, 208, 0.22);
+}
+.new-credit-filter-btn.active:hover {
+  filter: brightness(1.08);
+  color: #d1fae5 !important;
+}
+
+.credits-refresh-btn {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(59, 130, 246, 0.20) 100%);
+  color: #e0f2fe;
+  border-color: rgba(125, 211, 252, 0.45);
+}
+.credits-refresh-btn:hover {
+  background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
+  color: #06101f;
+  border-color: rgba(186, 230, 253, 0.6);
+}
+
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -661,8 +683,10 @@ h1 {
   width: fit-content;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-#statisticsTab .chart-type-toggle { width: 19rem; }
+#statisticsTab .chart-type-toggle { width: 19rem; max-width: 100%; }
+#statisticsTab .stats-level-toggle { width: 27rem; max-width: 100%; }
 #statisticsTab .chart-type-toggle .chart-type-btn { flex: 1; text-align: center; }
+.top-tier-toggle { margin-bottom: 1rem; }
 
 .chart-type-btn {
   padding: 0.52rem 1.15rem;
@@ -1384,6 +1408,8 @@ h1 {
   .coaster-table { font-size: 0.86rem; }
   .coaster-table td { font-size: 0.86rem; }
   .coaster-table td.comments-cell { font-size: 0.9rem; min-width: 200px; width: 300px; }
+  #statisticsTab .stats-level-toggle { width: 100%; }
+  #statisticsTab .stats-level-toggle .chart-type-btn { padding: 0.52rem 0.65rem; font-size: 0.84rem; }
   .chart-aspect-wrapper { aspect-ratio: 4 / 5; min-height: 300px; height: auto; max-width: 100%; }
   .ot-legend-label { font-size: 12px; }
   .ranking-item { padding: 0.85rem 1rem; gap: 0.85rem; }

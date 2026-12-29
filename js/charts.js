@@ -1,15 +1,65 @@
 import { AppState, Utils, DOM } from './state.js';
 
-// js/charts.js — Unified ChartManager & Chart.js Controllers (Electric Midnight Sky-Blue v2)
+// js/charts.js — Unified ChartManager & Chart.js Controllers (Electric Midnight Sky-Blue v3)
+
+const horizontalBarValuePlugin = {
+    id: 'horizontalBarValueLabels',
+    afterDatasetsDraw(chart) {
+        const cfg = chart.options?.plugins?.horizontalBarValues;
+        if (!cfg || !cfg.display) return;
+        const { ctx } = chart;
+        const meta = chart.getDatasetMeta(0);
+        const data = chart.data.datasets[0]?.data || [];
+        if (!meta || !meta.data) return;
+
+        ctx.save();
+        ctx.font = `700 ${cfg.fontSize || 15}px 'Space Grotesk', sans-serif`;
+        ctx.fillStyle = cfg.color || '#f8fafc';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        meta.data.forEach((bar, i) => {
+            const val = data[i];
+            if (val === null || val === undefined) return;
+            ctx.fillText(String(val), bar.x + (cfg.offset || 8), bar.y);
+        });
+        ctx.restore();
+    }
+};
 
 const ChartManager = {
     FONT_FAMILY: "'Space Grotesk', sans-serif",
-    // Distinct blue-anchored editorial palette for General Stats donut charts
+    // Distinct blue-anchored editorial palette for Breakdown bar & donut charts
     DONUT_PALETTE: [
         '#0ea5e9', '#10b981', '#6366f1', '#f59e0b', '#1d4ed8',
         '#f43f5e', '#06b6d4', '#a855f7', '#14b8a6', '#fb923c',
         '#38bdf8', '#ec4899'
     ],
+    BAR_YEAR_PALETTE: [
+        '#1d4ed8', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b',
+        '#0ea5e9', '#f43f5e', '#6366f1', '#14b8a6', '#fb923c'
+    ],
+    STATUS_COLORS: {
+        'Operating': '#10b981',
+        'SBNO': '#f59e0b',
+        'Defunct': '#f43f5e',
+        'Unknown': '#64748b'
+    },
+    MFR_ABBR_MAP: {
+        'Bolliger and Mabillard': 'B&M',
+        'Arrow Dynamics': 'Arrow',
+        'Mack Rides': 'Mack',
+        'Philadelphia Toboggan Co.': 'PTC',
+        'Premier Rides': 'Premier',
+        'Rocky Mountain Construction': 'RMC',
+        'Great Coasters International': 'GCI',
+        'Custom Coasters International': 'CCI',
+        'Dinn Corporation': 'Dinn',
+        'E&F Miler': 'Miler',
+        'Chance Rides': 'Chance',
+        'Reverchon Industries': 'Reverchon',
+        'D.H. Morgan / Arrow Dynamics': 'Morgan / Arrow',
+        'D.H. Morgan': 'Morgan'
+    },
     // High-contrast multi-series palette for Over Time Filters (5-15 overlapping coasters)
     PALETTE: [
         '#38bdf8', '#818cf8', '#2dd4bf', '#fb7185', '#fbbf24',
@@ -24,6 +74,15 @@ const ChartManager = {
         borderWidth: 1,
         padding: 12,
         cornerRadius: 10
+    },
+
+    abbreviateMfr(raw) {
+        const val = raw || 'Unknown';
+        return this.MFR_ABBR_MAP[val] || val;
+    },
+
+    abbreviatePark(raw) {
+        return (raw || 'Unknown').replace(/Six Flags/g, 'SF');
     },
 
     createAreaGradient(topRgba = 'rgba(56, 189, 248, 0.36)', bottomRgba = 'rgba(56, 189, 248, 0.02)') {
@@ -70,60 +129,281 @@ const ChartManager = {
         };
     },
 
-    applyCartesianTheme(chart, tokens = this.getThemeTokens()) {
-        if (!chart) return;
-        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
-        if (chart.options.plugins?.title) {
-            chart.options.plugins.title.color = textColor;
-            if (chart.options.plugins.title.font) chart.options.plugins.title.font.size = fs.title;
-        }
-        if (chart.options.plugins?.tooltip) {
-            Object.assign(chart.options.plugins.tooltip, this.TOOLTIP_STYLE);
-            if (chart.options.plugins.tooltip.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
-            if (chart.options.plugins.tooltip.bodyFont) chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
-        }
-        ['x', 'y'].forEach(axis => {
-            const scale = chart.options.scales?.[axis];
-            if (!scale) return;
-            if (scale.title) {
-                scale.title.color = axisTitleColor;
-                if (scale.title.font) scale.title.font.size = fs.axisTitle;
-            }
-            if (scale.ticks) {
-                scale.ticks.color = tickColor;
-                if (scale.ticks.font) scale.ticks.font.size = (axis === 'x' && chart.config.type === 'bar') ? fs.xTicksBar : fs.ticks;
-            }
-            if (scale.grid && scale.grid.display !== false) {
-                scale.grid.color = borderColor;
+    processBreakdownBarData(counts, maxDisplay, detailStore, detailKey, isCategory = false) {
+        const explicitOther = isCategory ? (counts['Other'] || 0) : 0;
+        const entries = Object.entries(counts)
+            .filter(([k, v]) => v > 0 && !(isCategory && k === 'Other'))
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+        const isMobile = window.innerWidth <= 768;
+        const wrapLen = isMobile ? 16 : 26;
+        const labels = [];
+        const data = [];
+        let otherTotal = explicitOther;
+        const overflow = [];
+
+        entries.forEach(([key, count], idx) => {
+            if (idx < maxDisplay) {
+                labels.push(Utils.wrapLabel(key, wrapLen));
+                data.push(count);
+            } else {
+                otherTotal += count;
+                overflow.push({ name: key, count });
             }
         });
+
+        if (isCategory && explicitOther > 0 && overflow.length > 0) {
+            overflow.unshift({ name: 'Other (Category)', count: explicitOther });
+        }
+
+        if (detailStore) {
+            detailStore[detailKey] = overflow;
+        }
+
+        if (otherTotal > 0) {
+            labels.push('Other');
+            data.push(otherTotal);
+        }
+
+        const colors = labels.map((lbl, i) => {
+            const str = Array.isArray(lbl) ? lbl.join(' ') : String(lbl);
+            return str === 'Other' ? '#475569' : this.DONUT_PALETTE[i % this.DONUT_PALETTE.length];
+        });
+
+        return { labels, data, colors };
     },
 
-    applyDonutTheme(chart, tokens = this.getThemeTokens()) {
+    processDonutBreakdownData(counts, colorOverrideMap = null) {
+        const entries = Object.entries(counts)
+            .filter(([, v]) => v > 0)
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+        const labels = entries.map(([k]) => Utils.wrapLabel(k, 18));
+        const data = entries.map(([, v]) => v);
+        const colors = entries.map(([k], i) => {
+            if (colorOverrideMap && colorOverrideMap[k]) return colorOverrideMap[k];
+            return this.DONUT_PALETTE[i % this.DONUT_PALETTE.length];
+        });
+
+        return { labels, data, colors };
+    },
+
+    createBreakdownBarConfig(titleText, detailStore, detailKey, tokens) {
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+        return {
+            type: 'bar',
+            plugins: [horizontalBarValuePlugin],
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Credits',
+                    data: [],
+                    backgroundColor: [],
+                    borderRadius: { topRight: 6, bottomRight: 6, topLeft: 0, bottomLeft: 0 },
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                aspectRatio: 16 / 9,
+                layout: { padding: { right: 24 } },
+                plugins: {
+                    legend: { display: false },
+                    horizontalBarValues: {
+                        display: true,
+                        color: textColor,
+                        fontSize: Math.max(13, fs.ticks - 1),
+                        offset: 8
+                    },
+                    title: {
+                        display: true,
+                        text: titleText,
+                        font: { family: this.FONT_FAMILY, size: fs.title, weight: 'bold' },
+                        color: textColor
+                    },
+                    tooltip: {
+                        ...this.TOOLTIP_STYLE,
+                        titleFont: { family: this.FONT_FAMILY, size: fs.tooltipTitle },
+                        bodyFont: { family: this.FONT_FAMILY, size: fs.tooltipBody },
+                        callbacks: {
+                            label: (context) => {
+                                const rawLabel = context.label || '';
+                                const labelStr = Array.isArray(rawLabel) ? rawLabel.join(' ') : rawLabel;
+                                const value = context.parsed.x || 0;
+                                const total = (context.dataset.data || []).reduce((a, b) => a + b, 0);
+                                const pct = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                if (labelStr === 'Other' && detailStore[detailKey] && detailStore[detailKey].length > 0) {
+                                    return [`Other: ${value} (${pct}%)`, ...detailStore[detailKey].map(x => `  • ${x.name}: ${x.count}`)];
+                                }
+                                return `${labelStr}: ${value} (${pct}%)`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grace: '12%',
+                        grid: { color: borderColor },
+                        title: {
+                            display: true,
+                            text: 'Credits',
+                            font: { family: this.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' },
+                            color: axisTitleColor
+                        },
+                        ticks: {
+                            precision: 0,
+                            font: { family: this.FONT_FAMILY, size: fs.ticks, weight: '500' },
+                            color: tickColor
+                        }
+                    },
+                    y: {
+                        grid: { display: false },
+                        ticks: {
+                            autoSkip: false,
+                            font: { family: this.FONT_FAMILY, size: fs.ticks, weight: '600' },
+                            color: tickColor
+                        }
+                    }
+                }
+            }
+        };
+    },
+
+    createDonutConfig(titleText, tokens) {
+        const { textColor, cardBg, fontSizes: fs, isMobile } = tokens;
+        return {
+            type: 'doughnut',
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    backgroundColor: [],
+                    borderWidth: 2.5,
+                    borderColor: cardBg,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                aspectRatio: 1,
+                layout: { padding: 15 },
+                cutout: '38%',
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: isMobile ? 'bottom' : 'right',
+                        labels: {
+                            color: textColor,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            padding: isMobile ? 12 : 18,
+                            boxWidth: isMobile ? 14 : 22,
+                            font: { family: this.FONT_FAMILY, size: fs.legend, weight: '600' }
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: titleText,
+                        font: { family: this.FONT_FAMILY, size: fs.title, weight: 'bold' },
+                        color: textColor
+                    },
+                    tooltip: {
+                        ...this.TOOLTIP_STYLE,
+                        titleFont: { family: this.FONT_FAMILY, size: fs.tooltipTitle },
+                        bodyFont: { family: this.FONT_FAMILY, size: fs.tooltipBody },
+                        callbacks: {
+                            label: (context) => {
+                                const rawLabel = context.label || '';
+                                const labelStr = Array.isArray(rawLabel) ? rawLabel.join(' ') : rawLabel;
+                                const value = context.parsed || 0;
+                                const total = (context.dataset.data || []).reduce((a, b) => a + b, 0);
+                                const pct = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                return `${labelStr}: ${value} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        };
+    },
+
+    updateBreakdownBarChart(chart, dataObj, titleText, tokens) {
+        if (!chart) return;
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+        chart.data.labels = dataObj.labels;
+        chart.data.datasets[0].data = dataObj.data;
+        chart.data.datasets[0].backgroundColor = dataObj.colors;
+        chart.options.plugins.title.text = titleText;
+        chart.options.plugins.title.color = textColor;
+        chart.options.plugins.title.font.size = fs.title;
+        if (chart.options.plugins.horizontalBarValues) {
+            chart.options.plugins.horizontalBarValues.color = textColor;
+            chart.options.plugins.horizontalBarValues.fontSize = Math.max(13, fs.ticks - 1);
+        }
+        chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
+        chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
+        chart.options.scales.x.title.color = axisTitleColor;
+        chart.options.scales.x.title.font.size = fs.axisTitle;
+        chart.options.scales.x.ticks.color = tickColor;
+        chart.options.scales.x.ticks.font.size = fs.ticks;
+        chart.options.scales.x.grid.color = borderColor;
+        chart.options.scales.y.ticks.color = tickColor;
+        chart.options.scales.y.ticks.font.size = fs.ticks;
+    },
+
+    updateDonutChart(chart, dataObj, titleText, tokens) {
         if (!chart) return;
         const { textColor, cardBg, fontSizes: fs, isMobile } = tokens;
-        if (chart.data.datasets?.[0]) {
-            chart.data.datasets[0].borderColor = cardBg;
+        chart.data.labels = dataObj.labels;
+        chart.data.datasets[0].data = dataObj.data;
+        chart.data.datasets[0].backgroundColor = dataObj.colors;
+        chart.data.datasets[0].borderColor = cardBg;
+        chart.options.plugins.title.text = titleText;
+        chart.options.plugins.title.color = textColor;
+        chart.options.plugins.title.font.size = fs.title;
+        chart.options.plugins.legend.labels.color = textColor;
+        chart.options.plugins.legend.labels.font = { family: this.FONT_FAMILY, size: fs.legend, weight: '600' };
+        chart.options.plugins.legend.labels.boxWidth = isMobile ? 14 : 22;
+        chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
+        chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
+    },
+
+    buildAgeBins(entries, currentYearNum) {
+        const ageBins = { 'Pre-1970': 0 };
+        for (let y = 1970; y <= currentYearNum; y += 5) {
+            ageBins[`${y}-${y + 4}`] = 0;
         }
-        if (chart.options.plugins?.title) {
-            chart.options.plugins.title.color = textColor;
-            if (chart.options.plugins.title.font) chart.options.plugins.title.font.size = fs.title;
-        }
-        if (chart.options.plugins?.legend?.labels) {
-            chart.options.plugins.legend.labels.color = textColor;
-            chart.options.plugins.legend.labels.font = { family: this.FONT_FAMILY, size: fs.legend, weight: '600' };
-            chart.options.plugins.legend.labels.boxWidth = isMobile ? 16 : 26;
-            chart.options.plugins.legend.labels.padding = isMobile ? 12 : 18;
-        }
-        if (chart.options.plugins?.tooltip) {
-            Object.assign(chart.options.plugins.tooltip, this.TOOLTIP_STYLE);
-            if (chart.options.plugins.tooltip.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
-            if (chart.options.plugins.tooltip.bodyFont) chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
-        }
+        entries.forEach(({ master }) => {
+            const yearInt = parseInt(master.openingYear, 10);
+            if (isNaN(yearInt)) return;
+            if (yearInt < 1970) {
+                ageBins['Pre-1970']++;
+            } else {
+                const binStart = Math.floor(yearInt / 5) * 5;
+                const label = `${binStart}-${binStart + 4}`;
+                ageBins[label] = (ageBins[label] || 0) + 1;
+            }
+        });
+        const labels = Object.keys(ageBins);
+        const data = Object.values(ageBins);
+        const numBins = labels.length;
+        const colors = labels.map((_, i) => {
+            const factor = numBins > 1 ? (i / (numBins - 1)) : 1.0;
+            const hue = Math.round(252 - (82 * factor));
+            const saturation = Math.round(64 + (26 * factor));
+            const lightness = Math.round(48 + (12 * factor));
+            return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+        });
+        return { labels, data, colors };
     },
 
     updateAll() {
         if (GeneralStats.instance) GeneralStats.update();
+        if (TopRankedStats.newCreditsInstance) TopRankedStats.update();
         if (Chart.instance) Chart.update();
         if (OverTimeChart.instance) OverTimeChart.update();
     }
@@ -136,13 +416,18 @@ const GeneralStats = {
     newMfrBreakdownInstance: null,
     parkBreakdownInstance: null,
     newParkBreakdownInstance: null,
+    catBreakdownInstance: null,
+    newCatBreakdownInstance: null,
+    continentBreakdownInstance: null,
+    statusBreakdownInstance: null,
     ageDistributionInstance: null,
     ratingAgeCorrInstance: null,
     pieColors: ChartManager.DONUT_PALETTE,
-    
+
     initialize() {
-        const { textColor, axisTitleColor, tickColor, borderColor, cardBg } = ChartManager.getThemeTokens();
-        
+        const tokens = ChartManager.getThemeTokens();
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+
         const ctxTotal = Utils.getElement('generalStatsChart').getContext('2d');
         this.instance = new window.ChartJS(ctxTotal, {
             type: 'line',
@@ -166,12 +451,12 @@ const GeneralStats = {
                 aspectRatio: 16 / 9,
                 plugins: {
                     legend: { display: false },
-                    title: { display: true, text: 'Total Credits Over Time', font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor },
-                    tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 }, callbacks: { label: (context) => `Credits: ${context.parsed.y}` } }
+                    title: { display: true, text: 'Total Credits Over Time', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor },
+                    tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle }, bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody }, callbacks: { label: (context) => `Credits: ${context.parsed.y}` } }
                 },
                 scales: {
-                    y: { beginAtZero: false, grid: { color: borderColor }, title: { display: true, text: 'Credits', font: { family: "'Space Grotesk', sans-serif", size: 18, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' }, color: tickColor } },
-                    x: { grid: { display: false }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' }, color: tickColor } }
+                    y: { beginAtZero: false, grid: { color: borderColor }, title: { display: true, text: 'Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } },
+                    x: { grid: { display: false }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } }
                 }
             }
         });
@@ -186,50 +471,51 @@ const GeneralStats = {
                 aspectRatio: 16 / 9,
                 plugins: {
                     legend: { display: false },
-                    title: { display: true, text: 'New Credits Per Year', font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor },
-                    tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 }, callbacks: { label: (context) => `New Credits: ${context.parsed.y}` } }
+                    title: { display: true, text: 'New Credits Per Year', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor },
+                    tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle }, bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody }, callbacks: { label: (context) => `New Credits: ${context.parsed.y}` } }
                 },
                 scales: {
-                    y: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'New Credits', font: { family: "'Space Grotesk', sans-serif", size: 18, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' }, color: tickColor } },
-                    x: { grid: { display: false }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' }, color: tickColor } }
+                    y: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'New Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } },
+                    x: { grid: { display: false }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } }
                 }
             }
         });
 
-        this._otherDetails = { mfr: [], newMfr: [], park: [], newPark: [] };
+        this._otherDetails = { mfr: [], newMfr: [], park: [], newPark: [], cat: [], newCat: [] };
 
-        const getDonutOptions = (titleText, detailKey) => ({
-            responsive: true, maintainAspectRatio: false, aspectRatio: 1, layout: { padding: 15 },
-            cutout: '38%',
-            plugins: {
-                legend: { display: true, position: 'right', labels: { color: textColor, usePointStyle: true, pointStyle: 'circle', padding: 18, font: { family: "'Space Grotesk', sans-serif", size: 21, weight: '600' } } },
-                title: { display: true, text: titleText, font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor },
-                tooltip: {
-                    ...ChartManager.TOOLTIP_STYLE,
-                    titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 },
-                    callbacks: {
-                        label: (context) => {
-                            const rawLabel = context.label || '';
-                            const labelStr = Array.isArray(rawLabel) ? rawLabel.join(' ') : rawLabel;
-                            const value = context.parsed || 0;
-                            if (labelStr === 'Other' && this._otherDetails[detailKey] && this._otherDetails[detailKey].length > 0) {
-                                return [`Other: ${value}`, ...this._otherDetails[detailKey].map(x => `  • ${x.name}: ${x.count}`)];
-                            }
-                            return `${labelStr}: ${value}`;
-                        }
-                    }
-                }
-            }
-        });
+        this.mfrBreakdownInstance = new window.ChartJS(
+            Utils.getElement('manufacturerBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Manufacturer Breakdown', this._otherDetails, 'mfr', tokens)
+        );
+        this.newMfrBreakdownInstance = new window.ChartJS(
+            Utils.getElement('newCreditManufacturerBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('New Credit Manufacturer Breakdown', this._otherDetails, 'newMfr', tokens)
+        );
+        this.parkBreakdownInstance = new window.ChartJS(
+            Utils.getElement('parkBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Park Breakdown', this._otherDetails, 'park', tokens)
+        );
+        this.newParkBreakdownInstance = new window.ChartJS(
+            Utils.getElement('newCreditParkBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('New Credit Park Breakdown', this._otherDetails, 'newPark', tokens)
+        );
+        this.catBreakdownInstance = new window.ChartJS(
+            Utils.getElement('categoryBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Category Breakdown', this._otherDetails, 'cat', tokens)
+        );
+        this.newCatBreakdownInstance = new window.ChartJS(
+            Utils.getElement('newCreditCategoryBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('New Credit Category Breakdown', this._otherDetails, 'newCat', tokens)
+        );
 
-        this.mfrBreakdownInstance = new window.ChartJS(Utils.getElement('manufacturerBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('Manufacturer Breakdown', 'mfr') });
-        this.newMfrBreakdownInstance = new window.ChartJS(Utils.getElement('newCreditManufacturerBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('New Credit Manufacturer Breakdown', 'newMfr') });
-        this.parkBreakdownInstance = new window.ChartJS(Utils.getElement('parkBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('Park Breakdown', 'park') });
-        this.newParkBreakdownInstance = new window.ChartJS(Utils.getElement('newCreditParkBreakdownChart').getContext('2d'), { type: 'doughnut', data: { labels: [], datasets: [{ data: [], borderWidth: 2.5, borderColor: cardBg, hoverOffset: 8 }] }, options: getDonutOptions('New Credit Park Breakdown', 'newPark') });
-        this.mfrBreakdownInstance._exportDetailKey = 'mfr';
-        this.newMfrBreakdownInstance._exportDetailKey = 'newMfr';
-        this.parkBreakdownInstance._exportDetailKey = 'park';
-        this.newParkBreakdownInstance._exportDetailKey = 'newPark';
+        this.continentBreakdownInstance = new window.ChartJS(
+            Utils.getElement('continentBreakdownChart').getContext('2d'),
+            ChartManager.createDonutConfig('Continent Breakdown', tokens)
+        );
+        this.statusBreakdownInstance = new window.ChartJS(
+            Utils.getElement('statusBreakdownChart').getContext('2d'),
+            ChartManager.createDonutConfig('Status Breakdown', tokens)
+        );
 
         this.ageDistributionInstance = new window.ChartJS(Utils.getElement('ageDistributionChart').getContext('2d'), {
             type: 'bar',
@@ -237,8 +523,8 @@ const GeneralStats = {
             options: {
                 indexAxis: 'y',
                 responsive: true, maintainAspectRatio: false, aspectRatio: 16 / 9,
-                plugins: { legend: { display: false }, title: { display: true, text: 'Coaster Age Distribution', font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor }, tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 }, callbacks: { label: (context) => `Credits: ${context.parsed.x}` } } },
-                scales: { x: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'Credits', font: { family: "'Space Grotesk', sans-serif", size: 18, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' }, color: tickColor } }, y: { grid: { display: false }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' }, color: tickColor } } }
+                plugins: { legend: { display: false }, title: { display: true, text: 'Coaster Age Distribution', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor }, tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle }, bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody }, callbacks: { label: (context) => `Credits: ${context.parsed.x}` } } },
+                scales: { x: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } } }
             }
         });
 
@@ -247,22 +533,22 @@ const GeneralStats = {
             data: { datasets: [{ label: 'Credits', data: [], pointRadius: 7, pointHoverRadius: 10, pointBorderWidth: 1.5 }] },
             options: {
                 responsive: true, maintainAspectRatio: false, aspectRatio: 16 / 9,
-                plugins: { 
-                    legend: { display: false }, 
-                    title: { display: true, text: 'Rating vs. Age Correlation', font: { family: "'Space Grotesk', sans-serif", size: 22, weight: 'bold' }, color: textColor }, 
-                    tooltip: { 
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Rating vs. Age Correlation', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor },
+                    tooltip: {
                         ...ChartManager.TOOLTIP_STYLE,
-                        titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, 
-                        bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 }, 
-                        callbacks: { label: (context) => { const p = context.raw; return `${p.name}: Rating ${p.y.toFixed(2)} (Year ${p.rawYear})`; } } 
-                    } 
+                        titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle },
+                        bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody },
+                        callbacks: { label: (context) => { const p = context.raw; return `${p.name}: Rating ${p.y.toFixed(2)} (Year ${p.rawYear})`; } }
+                    }
                 },
-                scales: { 
-                    y: { min: 1, max: 10, grid: { color: borderColor }, title: { display: true, text: 'Rating', font: { family: "'Space Grotesk', sans-serif", size: 18, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' }, color: tickColor } }, 
-                    x: { 
-                        type: 'logarithmic', 
-                        grid: { color: borderColor }, 
-                        title: { display: true, text: 'Opening Year (Expanded Recent History)', font: { family: "'Space Grotesk', sans-serif", size: 18, weight: 'bold' }, color: axisTitleColor }, 
+                scales: {
+                    y: { min: 1, max: 10, grid: { color: borderColor }, title: { display: true, text: 'Rating', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } },
+                    x: {
+                        type: 'logarithmic',
+                        grid: { color: borderColor },
+                        title: { display: true, text: 'Opening Year (Expanded Recent History)', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor },
                         min: 1,
                         max: 130,
                         reverse: true,
@@ -272,17 +558,17 @@ const GeneralStats = {
                             const targetYears = [1900, 1920, 1940, 1960, 1970, 1980, 1990, 2000, 2010, 2020, currentYear - 1, currentYear];
                             axis.ticks = targetYears.map(year => ({ value: baseYear - year }));
                         },
-                        ticks: { 
+                        ticks: {
                             autoSkip: true,
                             maxRotation: 45,
                             minRotation: 45,
-                            font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' }, 
-                            color: tickColor, 
+                            font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' },
+                            color: tickColor,
                             callback: function(value) {
                                 const baseYear = new Date().getFullYear() + 1;
                                 return (baseYear - value).toString();
-                            } 
-                        } 
+                            }
+                        }
                     }
                 }
             }
@@ -290,16 +576,21 @@ const GeneralStats = {
 
         this.update();
     },
-    
+
     update() {
-        if (!this.instance || !this.newCreditsInstance || !this.mfrBreakdownInstance || !this.newMfrBreakdownInstance || !this.parkBreakdownInstance || !this.newParkBreakdownInstance) return;
-        
-        const validYears = Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))).filter(y => y <= parseInt(currentYearStr)).sort((a, b) => a - b);
+        if (!this.instance || !this.newCreditsInstance || !this.mfrBreakdownInstance) return;
+
+        const validYears = Object.keys(userProfile)
+            .filter(k => /^logs_\d{4}$/.test(k))
+            .map(k => parseInt(k.replace('logs_', ''), 10))
+            .filter(y => y <= parseInt(currentYearStr, 10))
+            .sort((a, b) => a - b);
         const labels = validYears.map(y => y.toString());
         const totalData = validYears.map(y => Object.keys(userProfile[`logs_${y}`] || {}).length);
         const newData = validYears.map(y => Object.values(userProfile[`logs_${y}`] || {}).filter(log => log.newCredit).length);
 
-        const { primary: color, accent: accentColor, textColor, axisTitleColor, tickColor, borderColor, cardBg } = ChartManager.getThemeTokens();
+        const tokens = ChartManager.getThemeTokens();
+        const { primary: color, accent: accentColor, textColor, axisTitleColor, tickColor, borderColor, cardBg, fontSizes: fs } = tokens;
 
         this.instance.data.labels = labels;
         this.instance.data.datasets[0].data = totalData;
@@ -308,153 +599,109 @@ const GeneralStats = {
         this.instance.data.datasets[0].backgroundColor = ChartManager.createAreaGradient('rgba(56, 189, 248, 0.36)', 'rgba(59, 130, 246, 0.02)');
         this.instance.data.datasets[0].pointBackgroundColor = accentColor;
         this.instance.data.datasets[0].pointBorderColor = cardBg;
-        
+
         this.newCreditsInstance.data.labels = labels;
         this.newCreditsInstance.data.datasets[0].data = newData;
-        const barPalette = ['#1d4ed8', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b', '#0ea5e9', '#f43f5e', '#6366f1', '#14b8a6', '#fb923c'];
-        this.newCreditsInstance.data.datasets[0].backgroundColor = labels.map((_, i) => barPalette[i % barPalette.length]);
-        
-        [this.instance, this.newCreditsInstance].forEach(chart => {
-            chart.options.plugins.title.color = textColor;
-            chart.options.scales.y.title.color = axisTitleColor;
-            chart.options.scales.y.ticks.color = tickColor;
-            chart.options.scales.y.grid.color = borderColor;
-            chart.options.scales.x.ticks.color = tickColor;
-            if (chart.options.scales.x.grid && chart.options.scales.x.grid.display !== false) {
-                chart.options.scales.x.grid.color = borderColor;
-            }
-        });
+        this.newCreditsInstance.data.datasets[0].backgroundColor = labels.map((_, i) => ChartManager.BAR_YEAR_PALETTE[i % ChartManager.BAR_YEAR_PALETTE.length]);
 
         const currentLogs = userProfile[`logs_${currentYearStr}`] || {};
-        const mfrCounts = {}; const newMfrCounts = {};
-        const parkCounts = {}; const newParkCounts = {};
-        
-        const ageBins = { 'Pre-1970': 0 };
+        const mfrCounts = {}, newMfrCounts = {};
+        const parkCounts = {}, newParkCounts = {};
+        const catCounts = {}, newCatCounts = {};
+        const continentCounts = {}, statusCounts = {};
+        const activeEntries = [];
+        const scatterData = [];
+
         const currentYearNum = new Date().getFullYear();
         const baseYear = currentYearNum + 1;
-        
-        for (let y = 1970; y <= currentYearNum; y += 5) {
-            const endStage = y + 4;
-            const label = `${y}-${endStage}`;
-            ageBins[label] = 0;
-        }
-        
-        const scatterData = [];
-        
-        const mfrMap = { 'Bolliger and Mabillard': 'B&M', 'Arrow Dynamics': 'Arrow', 'Mack Rides': 'Mack', 'Philadelphia Toboggan Co.': 'PTC', 'Premier Rides': 'Premier', 'Rocky Mountain Construction': 'RMC', 'Great Coasters International': 'GCI', 'Custom Coasters International': 'CCI', 'Dinn Corporation': 'Dinn', 'E&F Miler': 'Miler', 'Chance Rides': 'Chance', 'Reverchon Industries': 'Reverchon' };
 
         Object.entries(currentLogs).forEach(([id, log]) => {
             const master = masterCoasters[id];
             if (!master) return;
+            activeEntries.push({ id, master, log });
 
-            const rawMfr = master.manufacturer || 'Unknown';
-            const rawPark = master.park || 'Unknown';
-            
-            const mfr = mfrMap[rawMfr] || rawMfr;
-            const park = rawPark.replace(/Six Flags/g, 'SF');
-            
+            const mfr = ChartManager.abbreviateMfr(master.manufacturer);
+            const park = ChartManager.abbreviatePark(master.park);
+            const cat = Utils.normalizeCategory(master.category) || 'Other';
+            const continent = Utils.getParkContinent(master.park) || 'Unknown';
+            const status = master.status || 'Unknown';
+
             mfrCounts[mfr] = (mfrCounts[mfr] || 0) + 1;
             parkCounts[park] = (parkCounts[park] || 0) + 1;
-            
+            catCounts[cat] = (catCounts[cat] || 0) + 1;
+            continentCounts[continent] = (continentCounts[continent] || 0) + 1;
+            statusCounts[status] = (statusCounts[status] || 0) + 1;
+
             if (log.newCredit) {
                 newMfrCounts[mfr] = (newMfrCounts[mfr] || 0) + 1;
                 newParkCounts[park] = (newParkCounts[park] || 0) + 1;
+                newCatCounts[cat] = (newCatCounts[cat] || 0) + 1;
             }
 
-            const yearInt = parseInt(master.openingYear);
-            if (!isNaN(yearInt)) {
-                if (yearInt < 1970) {
-                    ageBins['Pre-1970']++;
-                } else {
-                    const binStart = Math.floor(yearInt / 5) * 5;
-                    const label = `${binStart}-${binStart + 4}`;
-                    if (ageBins[label] !== undefined) {
-                        ageBins[label]++;
-                    } else {
-                        ageBins[label] = 1;
-                    }
-                }
-
-                if (log.rating > 0) {
-                    const transformedX = Math.max(1, baseYear - yearInt);
-                    scatterData.push({ x: transformedX, y: log.rating, name: master.name, rawYear: yearInt });
-                }
+            const yearInt = parseInt(master.openingYear, 10);
+            if (!isNaN(yearInt) && log.rating > 0) {
+                const transformedX = Math.max(1, baseYear - yearInt);
+                scatterData.push({ x: transformedX, y: log.rating, name: master.name, rawYear: yearInt });
             }
         });
 
-        const processDonutData = (counts, maxDisplay, detailKey, recordOther = true) => {
-            const sortedEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-            let lbls = [], vals = [], other = 0;
-            if (recordOther) this._otherDetails[detailKey] = [];
+        ChartManager.updateBreakdownBarChart(
+            this.mfrBreakdownInstance,
+            ChartManager.processBreakdownBarData(mfrCounts, 8, this._otherDetails, 'mfr', false),
+            `Manufacturer Breakdown (As of ${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.newMfrBreakdownInstance,
+            ChartManager.processBreakdownBarData(newMfrCounts, 8, this._otherDetails, 'newMfr', false),
+            `New Credit Manufacturer Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.parkBreakdownInstance,
+            ChartManager.processBreakdownBarData(parkCounts, 8, this._otherDetails, 'park', false),
+            `Park Breakdown (As of ${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.newParkBreakdownInstance,
+            ChartManager.processBreakdownBarData(newParkCounts, 8, this._otherDetails, 'newPark', false),
+            `New Credit Park Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.catBreakdownInstance,
+            ChartManager.processBreakdownBarData(catCounts, 8, this._otherDetails, 'cat', true),
+            `Category Breakdown (As of ${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.newCatBreakdownInstance,
+            ChartManager.processBreakdownBarData(newCatCounts, 8, this._otherDetails, 'newCat', true),
+            `New Credit Category Breakdown (${currentYearStr})`,
+            tokens
+        );
 
-            sortedEntries.forEach(([key, count], idx) => {
-                if (idx < maxDisplay) {
-                    lbls.push(Utils.wrapLabel(key, 16));
-                    vals.push(count);
-                } else {
-                    other += count;
-                    if (recordOther) this._otherDetails[detailKey].push({ name: key, count });
-                }
-            });
+        ChartManager.updateDonutChart(
+            this.continentBreakdownInstance,
+            ChartManager.processDonutBreakdownData(continentCounts),
+            `Continent Breakdown (As of ${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateDonutChart(
+            this.statusBreakdownInstance,
+            ChartManager.processDonutBreakdownData(statusCounts, ChartManager.STATUS_COLORS),
+            `Status Breakdown (As of ${currentYearStr})`,
+            tokens
+        );
 
-            if (other > 0) {
-                lbls.push('Other');
-                vals.push(other);
-            }
-
-            return {
-                labels: lbls,
-                data: vals,
-                colors: lbls.map((lbl, i) => lbl === 'Other' ? '#475569' : this.pieColors[i % this.pieColors.length])
-            };
-        };
-
-        const applyDonutData = (instance, dataObj, titleText) => {
-            instance.data.labels = dataObj.labels;
-            instance.data.datasets[0].data = dataObj.data;
-            instance.data.datasets[0].backgroundColor = dataObj.colors;
-            instance.data.datasets[0].borderColor = cardBg;
-            instance.options.plugins.title.text = titleText;
-            instance.options.plugins.title.color = textColor;
-            instance.options.plugins.legend.labels.color = textColor;
-        };
-
-        const isMobile = window.innerWidth <= 768;
-        const maxDisplay = isMobile ? 5 : 8;
-
-        // Always cache desktop (top 8 + Other) donut slices so mobile & desktop exports are identical
-        this._exportDonutData = {
-            mfr: processDonutData(mfrCounts, 8, 'mfr', false),
-            newMfr: processDonutData(newMfrCounts, 8, 'newMfr', false),
-            park: processDonutData(parkCounts, 8, 'park', false),
-            newPark: processDonutData(newParkCounts, 8, 'newPark', false)
-        };
-
-        applyDonutData(this.mfrBreakdownInstance, processDonutData(mfrCounts, maxDisplay, 'mfr'), 'Manufacturer Breakdown');
-        applyDonutData(this.newMfrBreakdownInstance, processDonutData(newMfrCounts, maxDisplay, 'newMfr'), 'New Credit Manufacturer Breakdown');
-        applyDonutData(this.parkBreakdownInstance, processDonutData(parkCounts, maxDisplay, 'park'), 'Park Breakdown');
-        applyDonutData(this.newParkBreakdownInstance, processDonutData(newParkCounts, maxDisplay, 'newPark'), 'New Credit Park Breakdown');
-
-        const ageLabels = Object.keys(ageBins);
-        const ageData = Object.values(ageBins);
-        
-        // Dynamic deep-indigo -> royal-cobalt -> sky-blue -> vibrant-teal progression
-        const numBins = ageLabels.length;
-        const gradientColors = ageLabels.map((_, i) => {
-            const factor = numBins > 1 ? (i / (numBins - 1)) : 1.0;
-            const hue = Math.round(252 - (82 * factor));
-            const saturation = Math.round(64 + (26 * factor));
-            const lightness = Math.round(48 + (12 * factor));
-            return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-        });
-
-        this.ageDistributionInstance.data.labels = ageLabels;
-        this.ageDistributionInstance.data.datasets[0].data = ageData;
-        this.ageDistributionInstance.data.datasets[0].backgroundColor = gradientColors;
+        const ageResult = ChartManager.buildAgeBins(activeEntries, currentYearNum);
+        this.ageDistributionInstance.data.labels = ageResult.labels;
+        this.ageDistributionInstance.data.datasets[0].data = ageResult.data;
+        this.ageDistributionInstance.data.datasets[0].backgroundColor = ageResult.colors;
         this.ageDistributionInstance.data.datasets[0].borderRadius = 6;
         this.ageDistributionInstance.options.plugins.title.text = `Coaster Age Distribution As Of ${currentYearStr}`;
 
-        // Sleek uniform luminous sky-blue scatter dots (rating is already encoded on Y-axis)
         this.ratingAgeCorrInstance.data.datasets[0].data = scatterData;
         this.ratingAgeCorrInstance.data.datasets[0].backgroundColor = 'rgba(56, 189, 248, 0.78)';
         this.ratingAgeCorrInstance.data.datasets[0].borderColor = '#bae6fd';
@@ -462,44 +709,291 @@ const GeneralStats = {
         this.ratingAgeCorrInstance.data.datasets[0].pointHoverBorderColor = '#ffffff';
         this.ratingAgeCorrInstance.options.plugins.title.text = `Rating vs. Age Correlation As Of ${currentYearStr}`;
 
-        [this.ageDistributionInstance, this.ratingAgeCorrInstance].forEach(chart => {
-            chart.options.plugins.title.color = textColor;
-            if (chart.options.scales.y.title) chart.options.scales.y.title.color = axisTitleColor;
-            chart.options.scales.y.ticks.color = tickColor;
-            chart.options.scales.y.grid.color = borderColor;
-            if (chart.options.scales.x.title) chart.options.scales.x.title.color = axisTitleColor;
-            chart.options.scales.x.ticks.color = tickColor;
-            chart.options.scales.x.grid.color = borderColor;
-        });
-
-        const fs = Utils.getChartFontSizes();
         [this.instance, this.newCreditsInstance, this.ageDistributionInstance, this.ratingAgeCorrInstance].forEach(chart => {
+            chart.options.plugins.title.color = textColor;
             if (chart.options.plugins?.title?.font) chart.options.plugins.title.font.size = fs.title;
             if (chart.options.plugins?.tooltip?.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
             if (chart.options.plugins?.tooltip?.bodyFont) chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
-            if (chart.options.scales?.y?.title?.font) chart.options.scales.y.title.font.size = fs.axisTitle;
-            if (chart.options.scales?.y?.ticks?.font) chart.options.scales.y.ticks.font.size = fs.ticks;
-            if (chart.options.scales?.x?.title?.font) chart.options.scales.x.title.font.size = fs.axisTitle;
-            if (chart.options.scales?.x?.ticks?.font) chart.options.scales.x.ticks.font.size = fs.ticks;
-        });
-        [this.mfrBreakdownInstance, this.newMfrBreakdownInstance, this.parkBreakdownInstance, this.newParkBreakdownInstance].forEach(chart => {
-            if (chart.options.plugins?.title?.font) chart.options.plugins.title.font.size = fs.title;
-            if (chart.options.plugins?.legend?.labels) {
-                chart.options.plugins.legend.labels.font = { family: "'Space Grotesk', sans-serif", size: fs.legend };
-                chart.options.plugins.legend.labels.boxWidth = isMobile ? 12 : 22;
+            if (chart.options.scales?.y?.title) {
+                chart.options.scales.y.title.color = axisTitleColor;
+                if (chart.options.scales.y.title.font) chart.options.scales.y.title.font.size = fs.axisTitle;
             }
-            if (chart.options.plugins?.tooltip?.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
-            if (chart.options.plugins?.tooltip?.bodyFont) chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
+            if (chart.options.scales?.y?.ticks) {
+                chart.options.scales.y.ticks.color = tickColor;
+                if (chart.options.scales.y.ticks.font) chart.options.scales.y.ticks.font.size = fs.ticks;
+            }
+            if (chart.options.scales?.y?.grid && chart.options.scales.y.grid.display !== false) {
+                chart.options.scales.y.grid.color = borderColor;
+            }
+            if (chart.options.scales?.x?.title) {
+                chart.options.scales.x.title.color = axisTitleColor;
+                if (chart.options.scales.x.title.font) chart.options.scales.x.title.font.size = fs.axisTitle;
+            }
+            if (chart.options.scales?.x?.ticks) {
+                chart.options.scales.x.ticks.color = tickColor;
+                if (chart.options.scales.x.ticks.font) chart.options.scales.x.ticks.font.size = fs.ticks;
+            }
+            if (chart.options.scales?.x?.grid && chart.options.scales.x.grid.display !== false) {
+                chart.options.scales.x.grid.color = borderColor;
+            }
         });
 
-        this.instance.update();
-        this.newCreditsInstance.update();
-        this.mfrBreakdownInstance.update();
-        this.newMfrBreakdownInstance.update();
-        this.parkBreakdownInstance.update();
-        this.newParkBreakdownInstance.update();
-        this.ageDistributionInstance.update();
-        this.ratingAgeCorrInstance.update();
+        [
+            this.instance,
+            this.newCreditsInstance,
+            this.mfrBreakdownInstance,
+            this.newMfrBreakdownInstance,
+            this.parkBreakdownInstance,
+            this.newParkBreakdownInstance,
+            this.catBreakdownInstance,
+            this.newCatBreakdownInstance,
+            this.continentBreakdownInstance,
+            this.statusBreakdownInstance,
+            this.ageDistributionInstance,
+            this.ratingAgeCorrInstance
+        ].forEach(ch => ch && ch.update());
+    }
+};
+
+const TopRankedStats = {
+    tier: 50,
+    newCreditsInstance: null,
+    mfrBreakdownInstance: null,
+    parkBreakdownInstance: null,
+    catBreakdownInstance: null,
+    continentBreakdownInstance: null,
+    statusBreakdownInstance: null,
+    ageDistributionInstance: null,
+    _otherDetails: { mfr: [], park: [], cat: [] },
+    _newCreditsByYear: [],
+
+    initialize() {
+        const tokens = ChartManager.getThemeTokens();
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+
+        this._otherDetails = { mfr: [], park: [], cat: [] };
+        this._newCreditsByYear = [];
+
+        this.newCreditsInstance = new window.ChartJS(Utils.getElement('topNewCreditsChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'New Credits',
+                    data: [],
+                    borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0 },
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                aspectRatio: 16 / 9,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Top 50 New Credits Per Year', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor },
+                    tooltip: {
+                        ...ChartManager.TOOLTIP_STYLE,
+                        titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle },
+                        bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody },
+                        callbacks: {
+                            label: (context) => {
+                                const val = context.parsed.y || 0;
+                                const rides = this._newCreditsByYear[context.dataIndex] || [];
+                                if (rides.length === 0) return `New Credits: ${val}`;
+                                const lines = [`New Credits: ${val}`];
+                                rides.slice(0, 12).forEach(r => lines.push(`  • #${r.rank} ${r.name}`));
+                                if (rides.length > 12) lines.push(`  • +${rides.length - 12} more`);
+                                return lines;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'New Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } },
+                    x: { grid: { display: false }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } }
+                }
+            }
+        });
+
+        this.mfrBreakdownInstance = new window.ChartJS(
+            Utils.getElement('topManufacturerBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Top 50 Manufacturer Breakdown', this._otherDetails, 'mfr', tokens)
+        );
+        this.parkBreakdownInstance = new window.ChartJS(
+            Utils.getElement('topParkBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Top 50 Park Breakdown', this._otherDetails, 'park', tokens)
+        );
+        this.catBreakdownInstance = new window.ChartJS(
+            Utils.getElement('topCategoryBreakdownChart').getContext('2d'),
+            ChartManager.createBreakdownBarConfig('Top 50 Category Breakdown', this._otherDetails, 'cat', tokens)
+        );
+        this.continentBreakdownInstance = new window.ChartJS(
+            Utils.getElement('topContinentBreakdownChart').getContext('2d'),
+            ChartManager.createDonutConfig('Top 50 Continent Breakdown', tokens)
+        );
+        this.statusBreakdownInstance = new window.ChartJS(
+            Utils.getElement('topStatusBreakdownChart').getContext('2d'),
+            ChartManager.createDonutConfig('Top 50 Status Breakdown', tokens)
+        );
+
+        this.ageDistributionInstance = new window.ChartJS(Utils.getElement('topAgeDistributionChart').getContext('2d'), {
+            type: 'bar',
+            data: { labels: [], datasets: [{ label: 'Credits', data: [], borderRadius: 6 }] },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false, aspectRatio: 16 / 9,
+                plugins: { legend: { display: false }, title: { display: true, text: 'Top 50 Coaster Age Distribution', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor }, tooltip: { ...ChartManager.TOOLTIP_STYLE, titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle }, bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody }, callbacks: { label: (context) => `Credits: ${context.parsed.x}` } } },
+                scales: { x: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } } }
+            }
+        });
+
+        this.update();
+    },
+
+    setTier(tier) {
+        this.tier = tier === 100 ? 100 : 50;
+        this.update();
+        if (typeof window._syncChartAspect === 'function') window._syncChartAspect();
+    },
+
+    update() {
+        if (!this.newCreditsInstance || !this.mfrBreakdownInstance) return;
+
+        const tier = this.tier;
+        const tokens = ChartManager.getThemeTokens();
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+
+        const currentLogs = userProfile[`logs_${currentYearStr}`] || {};
+        const topEntries = [];
+        const topRankById = {};
+
+        Object.entries(currentLogs).forEach(([id, log]) => {
+            const master = masterCoasters[id];
+            if (!master || !log) return;
+            if (log.ranking > 0 && log.ranking <= tier) {
+                topEntries.push({ id, master, log });
+                topRankById[id] = log.ranking;
+            }
+        });
+
+        const validYears = Object.keys(userProfile)
+            .filter(k => /^logs_\d{4}$/.test(k))
+            .map(k => parseInt(k.replace('logs_', ''), 10))
+            .filter(y => y <= parseInt(currentYearStr, 10))
+            .sort((a, b) => a - b);
+
+        const yearLabels = validYears.map(y => y.toString());
+        this._newCreditsByYear = [];
+        const newCountsByYear = validYears.map(y => {
+            const yLogs = userProfile[`logs_${y}`] || {};
+            const hits = [];
+            topEntries.forEach(({ id, master }) => {
+                if (yLogs[id] && yLogs[id].newCredit) {
+                    hits.push({ name: master.name, rank: topRankById[id] });
+                }
+            });
+            hits.sort((a, b) => a.rank - b.rank);
+            this._newCreditsByYear.push(hits);
+            return hits.length;
+        });
+
+        this.newCreditsInstance.data.labels = yearLabels;
+        this.newCreditsInstance.data.datasets[0].data = newCountsByYear;
+        this.newCreditsInstance.data.datasets[0].backgroundColor = yearLabels.map((_, i) => ChartManager.BAR_YEAR_PALETTE[i % ChartManager.BAR_YEAR_PALETTE.length]);
+        this.newCreditsInstance.options.plugins.title.text = `Top ${tier} New Credits Per Year (As of ${currentYearStr})`;
+
+        const mfrCounts = {}, parkCounts = {}, catCounts = {}, continentCounts = {}, statusCounts = {};
+        topEntries.forEach(({ master }) => {
+            const mfr = ChartManager.abbreviateMfr(master.manufacturer);
+            const park = ChartManager.abbreviatePark(master.park);
+            const cat = Utils.normalizeCategory(master.category) || 'Other';
+            const continent = Utils.getParkContinent(master.park) || 'Unknown';
+            const status = master.status || 'Unknown';
+
+            mfrCounts[mfr] = (mfrCounts[mfr] || 0) + 1;
+            parkCounts[park] = (parkCounts[park] || 0) + 1;
+            catCounts[cat] = (catCounts[cat] || 0) + 1;
+            continentCounts[continent] = (continentCounts[continent] || 0) + 1;
+            statusCounts[status] = (statusCounts[status] || 0) + 1;
+        });
+
+        ChartManager.updateBreakdownBarChart(
+            this.mfrBreakdownInstance,
+            ChartManager.processBreakdownBarData(mfrCounts, 8, this._otherDetails, 'mfr', false),
+            `Top ${tier} Manufacturer Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.parkBreakdownInstance,
+            ChartManager.processBreakdownBarData(parkCounts, 8, this._otherDetails, 'park', false),
+            `Top ${tier} Park Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateBreakdownBarChart(
+            this.catBreakdownInstance,
+            ChartManager.processBreakdownBarData(catCounts, 8, this._otherDetails, 'cat', true),
+            `Top ${tier} Category Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateDonutChart(
+            this.continentBreakdownInstance,
+            ChartManager.processDonutBreakdownData(continentCounts),
+            `Top ${tier} Continent Breakdown (${currentYearStr})`,
+            tokens
+        );
+        ChartManager.updateDonutChart(
+            this.statusBreakdownInstance,
+            ChartManager.processDonutBreakdownData(statusCounts, ChartManager.STATUS_COLORS),
+            `Top ${tier} Status Breakdown (${currentYearStr})`,
+            tokens
+        );
+
+        const ageResult = ChartManager.buildAgeBins(topEntries, new Date().getFullYear());
+        this.ageDistributionInstance.data.labels = ageResult.labels;
+        this.ageDistributionInstance.data.datasets[0].data = ageResult.data;
+        this.ageDistributionInstance.data.datasets[0].backgroundColor = ageResult.colors;
+        this.ageDistributionInstance.data.datasets[0].borderRadius = 6;
+        this.ageDistributionInstance.options.plugins.title.text = `Top ${tier} Coaster Age Distribution As Of ${currentYearStr}`;
+
+        [this.newCreditsInstance, this.ageDistributionInstance].forEach(chart => {
+            chart.options.plugins.title.color = textColor;
+            if (chart.options.plugins?.title?.font) chart.options.plugins.title.font.size = fs.title;
+            if (chart.options.plugins?.tooltip?.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
+            if (chart.options.plugins?.tooltip?.bodyFont) chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
+            if (chart.options.scales?.y?.title) {
+                chart.options.scales.y.title.color = axisTitleColor;
+                if (chart.options.scales.y.title.font) chart.options.scales.y.title.font.size = fs.axisTitle;
+            }
+            if (chart.options.scales?.y?.ticks) {
+                chart.options.scales.y.ticks.color = tickColor;
+                if (chart.options.scales.y.ticks.font) chart.options.scales.y.ticks.font.size = fs.ticks;
+            }
+            if (chart.options.scales?.y?.grid && chart.options.scales.y.grid.display !== false) {
+                chart.options.scales.y.grid.color = borderColor;
+            }
+            if (chart.options.scales?.x?.title) {
+                chart.options.scales.x.title.color = axisTitleColor;
+                if (chart.options.scales.x.title.font) chart.options.scales.x.title.font.size = fs.axisTitle;
+            }
+            if (chart.options.scales?.x?.ticks) {
+                chart.options.scales.x.ticks.color = tickColor;
+                if (chart.options.scales.x.ticks.font) chart.options.scales.x.ticks.font.size = fs.ticks;
+            }
+            if (chart.options.scales?.x?.grid && chart.options.scales.x.grid.display !== false) {
+                chart.options.scales.x.grid.color = borderColor;
+            }
+        });
+
+        [
+            this.newCreditsInstance,
+            this.mfrBreakdownInstance,
+            this.parkBreakdownInstance,
+            this.catBreakdownInstance,
+            this.continentBreakdownInstance,
+            this.statusBreakdownInstance,
+            this.ageDistributionInstance
+        ].forEach(ch => ch && ch.update());
     }
 };
 
@@ -614,7 +1108,6 @@ const Chart = {
         const maxRank = (this.mode === 'ranking' && dataPoints.length) ? Math.max(...dataPoints) : 10;
         const rankingYMax = Math.max(Math.ceil(maxRank * 1.18), maxRank + 2);
 
-        // In Ranking mode, floating bars [rankingYMax, val] rise bottom-up so #1 is the tallest bar
         const barData = this.mode === 'rating'
             ? dataPoints
             : dataPoints.map(v => [rankingYMax, v]);
@@ -624,7 +1117,7 @@ const Chart = {
             : candidates.map((_, i) => {
                 const n = candidates.length;
                 const factor = n > 1 ? (i / (n - 1)) : 0;
-                const hue = Math.round(196 + (38 * factor));        // Electric sky -> vivid indigo
+                const hue = Math.round(196 + (38 * factor));
                 const saturation = Math.round(92 - (12 * factor));
                 const lightness = Math.round(64 - (8 * factor));
                 return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
@@ -661,7 +1154,7 @@ const Chart = {
         this.instance.options.plugins.title.font.size = fs.title;
         this.instance.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
         this.instance.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
-        
+
         this.instance.options.scales.x.ticks = {
             ...this.instance.options.scales.x.ticks,
             autoSkip: false,
@@ -670,7 +1163,7 @@ const Chart = {
             color: tickColor,
             font: { family: "'Space Grotesk', sans-serif", size: fs.xTicksBar, weight: '600' }
         };
-        
+
         this.instance.options.scales.y.grid.color = borderColor;
         this.instance.options.scales.y.ticks.color = tickColor;
         this.instance.options.scales.y.ticks.font = { family: "'Space Grotesk', sans-serif", size: fs.ticks, weight: '500' };
@@ -700,12 +1193,12 @@ const Chart = {
 
 const OverTimeChart = {
     instance: null,
-    mode: 'rating',             
-    sourceMode: 'filters',      
-    selectedRideId: null,    
-    useWeightedRanking: false,  
-    otLimit: 5,                 
-    _colorOverrides: {},        
+    mode: 'rating',
+    sourceMode: 'filters',
+    selectedRideId: null,
+    useWeightedRanking: false,
+    otLimit: 5,
+    _colorOverrides: {},
 
     colors: ChartManager.PALETTE,
 
@@ -767,9 +1260,9 @@ const OverTimeChart = {
 
     getValidYears() {
         return Object.keys(userProfile)
-            .filter(k => k.startsWith('logs_'))
+            .filter(k => /^logs_\d{4}$/.test(k))
             .map(k => k.replace('logs_', ''))
-            .filter(y => parseInt(y) <= parseInt(currentYearStr))
+            .filter(y => parseInt(y, 10) <= parseInt(currentYearStr, 10))
             .sort();
     },
 
@@ -788,8 +1281,8 @@ const OverTimeChart = {
                 const r = log.rating;
                 const k = log.ranking;
                 if (r > 0) { sumRating += r; countRating++; }
-                if (k > 0) { 
-                    sumRanking += k; countRanking++; 
+                if (k > 0) {
+                    sumRanking += k; countRanking++;
                     const multiplier = yearTotal > 0 ? (currentTotal / yearTotal) : 1;
                     sumWR += (k * multiplier); countWR++;
                 }
@@ -818,11 +1311,11 @@ const OverTimeChart = {
             const yearTotal = Object.keys(logs).length;
             const multiplier = yearTotal > 0 ? (currentTotal / yearTotal) : 1;
 
-            return { 
-                year, 
-                rating: r > 0 ? r : null, 
-                ranking: k > 0 ? k : null, 
-                weightedRanking: k > 0 ? (k * multiplier) : null 
+            return {
+                year,
+                rating: r > 0 ? r : null,
+                ranking: k > 0 ? k : null,
+                weightedRanking: k > 0 ? (k * multiplier) : null
             };
         });
     },
@@ -842,7 +1335,7 @@ const OverTimeChart = {
             const master = masterCoasters[id];
             const log = logs[id];
             if (!master) return;
-            
+
             if (continent && Utils.getParkContinent(master.park) !== continent) return;
             if (park   && master.park !== park) return;
             if (mfr    && master.manufacturer !== mfr) return;
@@ -905,10 +1398,8 @@ const OverTimeChart = {
         const rawMin = Math.min(...valid);
         const rawMax = Math.max(...valid);
 
-        // Lock Y-axis maximum to an integer ceiling (e.g., 10, 9, 8), never exceeding 10
         const yMax = Math.min(10, Math.max(2, Math.ceil(rawMax - 1e-9)));
 
-        // Enforce minimum increment of 0.25 (or 0.5 / 1.0 when span is wider)
         const rawSpan = Math.max(0.25, yMax - rawMin);
         let stepSize = 0.25;
         if (rawSpan > 4.5) stepSize = 1;
@@ -976,7 +1467,6 @@ const OverTimeChart = {
             const topIndices = this.getFilteredTopRides();
 
             this.instance.data.labels = years;
-            // Multi-ride Over Time Filters intentionally omit area fills to avoid overlapping muddiness
             this.instance.data.datasets = topIndices.map((id, i) => {
                 const rideData = this.getRideDataById(id);
                 const color = this._colorOverrides[id] || this.colors[i % this.colors.length];
@@ -1064,7 +1554,6 @@ const OverTimeChart = {
 
             let values, color, title;
             if (this.mode === 'rating') {
-                // Preserve exact 0.25 increments (2 decimal places)
                 values = isRide
                     ? data.map(d => d.rating !== null ? Math.round(d.rating * 100) / 100 : null)
                     : data.map(d => d.avgRating !== null ? Math.round(d.avgRating * 100) / 100 : null);
@@ -1080,7 +1569,6 @@ const OverTimeChart = {
                 title = isRide ? `${masterCoasters[this.selectedRideId].name} — Ranking` : 'Average Ranking Over Time';
             }
 
-            // `fill: 'start'` always fills bottom-up toward the X-axis even on reversed Ranking scales
             this.instance.data.labels = data.map(d => d.year);
             this.instance.data.datasets = [{
                 label: this.mode === 'rating' ? (isRide ? 'Rating' : 'Average Rating') : (isRide ? (this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking') : (this.useWeightedRanking ? 'Average Weighted Ranking' : 'Average Ranking')),
@@ -1203,48 +1691,102 @@ const OverTimeChart = {
 };
 
 (function setupChartResize() {
-    const BP = 768; function ratio() { return window.innerWidth <= BP ? 3 / 4 : 16 / 9; }
-    function apply() { 
-        const r = ratio(); 
+    const BP = 768;
+    function ratio() { return window.innerWidth <= BP ? 3 / 4 : 16 / 9; }
+
+    function syncCartesian(chart, r) {
+        if (!chart) return;
+        const p = chart.canvas.parentElement;
+        p.style.minWidth = '0';
+        p.style.height = '';
+        p.style.aspectRatio = '';
+        chart.options.aspectRatio = r;
+        chart.resize();
+    }
+
+    function syncDonut(chart, isMobile) {
+        if (!chart) return;
+        const p = chart.canvas.parentElement;
+        p.style.paddingBottom = '';
+        p.style.aspectRatio = isMobile ? 'auto' : '1 / 1';
+        p.style.height = isMobile ? '440px' : '660px';
+        p.style.maxWidth = '100%';
+        p.style.margin = '0 auto';
+        p.style.minWidth = '0';
+        chart.options.aspectRatio = null;
+        chart.options.maintainAspectRatio = false;
+        chart.options.plugins.legend.position = isMobile ? 'bottom' : 'right';
+        if (chart.options.plugins.legend.labels) {
+            chart.options.plugins.legend.labels.boxWidth = isMobile ? 14 : 22;
+            const fs = Utils.getChartFontSizes();
+            chart.options.plugins.legend.labels.font = {
+                family: ChartManager.FONT_FAMILY,
+                size: isMobile ? 15 : fs.legend,
+                weight: '600'
+            };
+        }
+        chart.options.layout = { padding: isMobile ? 6 : 15 };
+        chart.update('none');
+    }
+
+    function apply() {
+        const r = ratio();
         const isMobile = window.innerWidth <= BP;
-        
+
         const generalView = document.getElementById('generalStatsView');
         if (generalView && generalView.style.display !== 'none') {
-            if (GeneralStats.instance) { GeneralStats.instance.canvas.parentElement.style.minWidth = '0'; GeneralStats.instance.options.aspectRatio = r; GeneralStats.instance.resize(); }
-            if (GeneralStats.newCreditsInstance) { GeneralStats.newCreditsInstance.canvas.parentElement.style.minWidth = '0'; GeneralStats.newCreditsInstance.options.aspectRatio = r; GeneralStats.newCreditsInstance.resize(); }
-            
-            [GeneralStats.mfrBreakdownInstance, GeneralStats.newMfrBreakdownInstance, GeneralStats.parkBreakdownInstance, GeneralStats.newParkBreakdownInstance].forEach(chart => {
-                if (chart) {
-                    chart.canvas.parentElement.style.paddingBottom = '';
-                    chart.canvas.parentElement.style.aspectRatio = isMobile ? 'auto' : '1 / 1';
-                    chart.canvas.parentElement.style.height = isMobile ? '450px' : '800px';
-                    chart.canvas.parentElement.style.maxWidth = isMobile ? '100%' : '100%';
-                    chart.canvas.parentElement.style.margin = '0 auto';
-                    chart.canvas.parentElement.style.minWidth = '0';
-                    chart.options.aspectRatio = null;
-                    chart.options.maintainAspectRatio = false;
-                    chart.options.plugins.legend.position = isMobile ? 'bottom' : 'right';
-                    if (isMobile && chart.options.plugins.legend.labels) {
-                        chart.options.plugins.legend.labels.boxWidth = 15;
-                        chart.options.plugins.legend.labels.font = { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' };
-                        chart.options.layout = { padding: 6 };
-                    }
-                    chart.update('none');
-                }
-            });
-            if (GeneralStats.ageDistributionInstance) { GeneralStats.ageDistributionInstance.canvas.parentElement.style.minWidth = '0'; GeneralStats.ageDistributionInstance.options.aspectRatio = r; GeneralStats.ageDistributionInstance.resize(); }
-            if (GeneralStats.ratingAgeCorrInstance) { GeneralStats.ratingAgeCorrInstance.canvas.parentElement.style.minWidth = '0'; GeneralStats.ratingAgeCorrInstance.options.aspectRatio = r; GeneralStats.ratingAgeCorrInstance.resize(); }
+            [
+                GeneralStats.instance,
+                GeneralStats.newCreditsInstance,
+                GeneralStats.mfrBreakdownInstance,
+                GeneralStats.newMfrBreakdownInstance,
+                GeneralStats.parkBreakdownInstance,
+                GeneralStats.newParkBreakdownInstance,
+                GeneralStats.catBreakdownInstance,
+                GeneralStats.newCatBreakdownInstance,
+                GeneralStats.ageDistributionInstance,
+                GeneralStats.ratingAgeCorrInstance
+            ].forEach(c => syncCartesian(c, r));
+            [
+                GeneralStats.continentBreakdownInstance,
+                GeneralStats.statusBreakdownInstance
+            ].forEach(c => syncDonut(c, isMobile));
         }
-        
+
+        const topRankedView = document.getElementById('topRankedStatsView');
+        if (topRankedView && topRankedView.style.display !== 'none') {
+            [
+                TopRankedStats.newCreditsInstance,
+                TopRankedStats.mfrBreakdownInstance,
+                TopRankedStats.parkBreakdownInstance,
+                TopRankedStats.catBreakdownInstance,
+                TopRankedStats.ageDistributionInstance
+            ].forEach(c => syncCartesian(c, r));
+            [
+                TopRankedStats.continentBreakdownInstance,
+                TopRankedStats.statusBreakdownInstance
+            ].forEach(c => syncDonut(c, isMobile));
+        }
+
         const specificView = document.getElementById('specificStatsView');
         if (specificView && specificView.style.display !== 'none') {
-            if (Chart.instance) { Chart.instance.canvas.parentElement.style.minWidth = '0'; Chart.instance.options.aspectRatio = r; Chart.instance.resize(); } 
-            if (OverTimeChart.instance) { OverTimeChart.instance.canvas.parentElement.style.minWidth = '0'; OverTimeChart.instance.options.aspectRatio = r; OverTimeChart.instance.resize(); } 
+            syncCartesian(Chart.instance, r);
+            syncCartesian(OverTimeChart.instance, r);
         }
     }
-    let prev = window.innerWidth <= BP; window.addEventListener('resize', () => { const cur = window.innerWidth <= BP; if (cur !== prev) { prev = cur; apply(); } Stats.autoFitStatBoxes(); });
+
+    let prev = window.innerWidth <= BP;
+    window.addEventListener('resize', () => {
+        const cur = window.innerWidth <= BP;
+        if (cur !== prev) {
+            prev = cur;
+            apply();
+            ChartManager.updateAll();
+        }
+        Stats.autoFitStatBoxes();
+    });
     window._syncChartAspect = apply;
 })();
 
-Object.assign(window, { ChartManager, GeneralStats, Chart, OverTimeChart });
-export { ChartManager, GeneralStats, Chart, OverTimeChart };
+Object.assign(window, { ChartManager, GeneralStats, TopRankedStats, Chart, OverTimeChart, horizontalBarValuePlugin });
+export { ChartManager, GeneralStats, TopRankedStats, Chart, OverTimeChart, horizontalBarValuePlugin };

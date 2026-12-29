@@ -61,7 +61,9 @@
                     <input type="text" id="searchInput" placeholder="Search by ride name, park, or manufacturer...">
                 </div>
                 <button class="btn btn-primary" id="addCoasterBtn">+ Add Credit</button>
+                <button class="btn btn-secondary new-credit-filter-btn" id="filterNewCreditsBtn" aria-pressed="false" title="Show only new credits for the selected year">✨ New Credits</button>
                 <button class="btn btn-secondary" id="filterToggle">Filters</button>
+                <button class="btn btn-secondary credits-refresh-btn" id="creditsRefreshBtn" title="Reset all filters">↻ Refresh</button>
             </div>
 
             <div class="filters" id="filterPanel">
@@ -185,12 +187,13 @@
         </div>
 
         <div class="tab-content hidden" id="statisticsTab">
-            <div class="chart-type-toggle">
+            <div class="chart-type-toggle stats-level-toggle">
                 <button class="chart-type-btn" data-stats-level="general">General</button>
+                <button class="chart-type-btn" data-stats-level="topRanked">Top 50 / 100</button>
                 <button class="chart-type-btn active" data-stats-level="specific">Specific</button>
             </div>
 
-        <div id="generalStatsView" style="display: none;">
+            <div id="generalStatsView" style="display: none;">
                 <div class="chart-container" style="margin-top: 1rem;">
                     <div class="chart-aspect-wrapper">
                         <canvas id="generalStatsChart"></canvas>
@@ -223,6 +226,26 @@
                 </div>
                 <div class="chart-container" style="margin-top: 1.5rem;">
                     <div class="chart-aspect-wrapper">
+                        <canvas id="categoryBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="newCreditCategoryBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="continentBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="statusBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
                         <canvas id="ageDistributionChart"></canvas>
                     </div>
                 </div>
@@ -232,7 +255,54 @@
                     </div>
                 </div>
                 <div class="chart-download-btn-container">
-                    <button class="btn btn-secondary" id="downloadGeneralChart">📥 Download Chart</button>
+                    <button class="btn btn-secondary" id="downloadGeneralChart">📥 Download Charts</button>
+                </div>
+            </div>
+
+            <div id="topRankedStatsView" style="display: none;">
+                <div class="top-tier-toggle">
+                    <div class="chart-type-toggle">
+                        <button class="chart-type-btn active" data-top-tier="50">Top 50</button>
+                        <button class="chart-type-btn" data-top-tier="100">Top 100</button>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topNewCreditsChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topManufacturerBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topParkBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topCategoryBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topContinentBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topStatusBreakdownChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container" style="margin-top: 1.5rem;">
+                    <div class="chart-aspect-wrapper">
+                        <canvas id="topAgeDistributionChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-download-btn-container">
+                    <button class="btn btn-secondary" id="downloadTopRankedChart">📥 Download Charts</button>
                 </div>
             </div>
 

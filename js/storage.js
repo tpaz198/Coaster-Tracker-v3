@@ -1,5 +1,5 @@
-import { COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
-import { ChartManager, GeneralStats, Chart, OverTimeChart } from './charts.js';
+import { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, AppState, Utils, DOM } from './state.js';
+import { ChartManager, GeneralStats, TopRankedStats, Chart, OverTimeChart } from './charts.js';
 
 // js/storage.js — Data Persistence, Year Rollover, Startup Sanitizer & Ranking Normalization
 
@@ -12,6 +12,37 @@ function getLatestActiveYearStr() {
 
 async function sanitizeProfileData() {
     let mutated = false;
+
+    // 0. Normalize consolidated categories and fix known blank status on master & cached custom coasters
+    Object.entries(masterCoasters || {}).forEach(([id, entry]) => {
+        if (!entry || typeof entry !== 'object') return;
+        if (entry.category) {
+            const norm = Utils.normalizeCategory(entry.category);
+            if (norm !== entry.category) entry.category = norm;
+        }
+        if (id === 'liseberg_lisebergbanan' && !entry.status) {
+            entry.status = 'Operating';
+        }
+    });
+    if (userProfile.customCoasters && typeof userProfile.customCoasters === 'object') {
+        Object.entries(userProfile.customCoasters).forEach(([id, entry]) => {
+            if (!entry || typeof entry !== 'object') return;
+            if (entry.category) {
+                const norm = Utils.normalizeCategory(entry.category);
+                if (norm !== entry.category) {
+                    entry.category = norm;
+                    if (masterCoasters[id]) masterCoasters[id].category = norm;
+                    mutated = true;
+                }
+            }
+            if (id === 'liseberg_lisebergbanan' && !entry.status) {
+                entry.status = 'Operating';
+                if (masterCoasters[id]) masterCoasters[id].status = 'Operating';
+                mutated = true;
+            }
+        });
+    }
+
     const yearKeys = Object.keys(userProfile).filter(k => /^logs_\d{4}$/.test(k));
 
     yearKeys.forEach(yearKey => {
@@ -226,8 +257,9 @@ function refreshDropdowns() {
     DOM.populateSelectByFrequency('otCategory', 'category', 'All Categories');
     DOM.populateSelectByFrequency('otType', 'type', 'All Types');
     
-    const categories = [...new Set(Object.values(masterCoasters).map(c => c.category).filter(Boolean))].sort();
-    DOM.populateSelect('category', categories, 'Select Category');
+    const existingCats = Object.values(masterCoasters).map(c => c.category).filter(Boolean);
+    const extraCats = [...new Set(existingCats.filter(c => !CANONICAL_CATEGORIES.includes(c)))].sort();
+    DOM.populateSelect('category', [...CANONICAL_CATEGORIES, ...extraCats], 'Select Category');
 }
 
 function cleanCoasterLabel(value, field) {

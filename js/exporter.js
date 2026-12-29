@@ -1,5 +1,5 @@
 import { AppState, Utils, DOM } from './state.js';
-import { ChartManager, GeneralStats, Chart, OverTimeChart } from './charts.js';
+import { ChartManager, GeneralStats, TopRankedStats, Chart, OverTimeChart, horizontalBarValuePlugin } from './charts.js';
 
 // js/exporter.js — White-Background High-Readability Offscreen Canvas PNG & ZIP Export Pipeline
 // Renders every chart at a fixed 1600x900 logical layout @ 2x DPR (3200x1800 output)
@@ -50,11 +50,6 @@ function restoreChartStyles(chartInstance, orig) {
     }
 }
 
-/**
- * Packs Over Time legend entries cleanly across the full width of the exported chart,
- * balancing multi-row legends and gently expanding inter-item gaps so the legend never
- * looks compressed in the middle.
- */
 function layoutOverTimeLegendRows(ctx, items, maxWidth) {
     const dotDiameter = 32;
     const dotGap = 18;
@@ -72,7 +67,6 @@ function layoutOverTimeLegendRows(ctx, items, maxWidth) {
         };
     });
 
-    // 1. Greedy wrap across the full chart width to determine minimum number of rows
     const greedyRows = [];
     let current = [];
     let curW = 0;
@@ -89,7 +83,6 @@ function layoutOverTimeLegendRows(ctx, items, maxWidth) {
     });
     if (current.length > 0) greedyRows.push(current);
 
-    // 2. Balance items evenly across the minimum row count if every balanced row fits
     let chosenRows = greedyRows;
     const numRows = greedyRows.length;
     if (numRows > 1) {
@@ -113,7 +106,6 @@ function layoutOverTimeLegendRows(ctx, items, maxWidth) {
         if (allFit) chosenRows = balanced;
     }
 
-    // 3. Compute comfortable per-row spacing so items span generously across the chart width
     const targetSpan = maxWidth * 0.90;
     const rows = chosenRows.map(rowItems => {
         const contentW = rowItems.reduce((acc, it) => acc + it.width, 0);
@@ -131,11 +123,6 @@ function layoutOverTimeLegendRows(ctx, items, maxWidth) {
     return { rows, dotDiameter, dotGap };
 }
 
-/**
- * Renders any active Chart.js instance onto a detached offscreen 1600x900 logical canvas
- * (rendered at 2x DPR = 3200x1800) on a clean white background with high-contrast dark
- * typography, without resizing or mutating the live DOM chart.
- */
 async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     if (!chartInstance) return null;
 
@@ -145,14 +132,13 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
 
     const logicalWidth = 1600;
     const logicalHeight = 900;
-    const scale = 2; // Chart.js devicePixelRatio=2 produces 3200x1800 crisp pixels
+    const scale = 2;
     const chartPxW = logicalWidth * scale;
     const chartPxH = logicalHeight * scale;
     const padX = 80;
     const padTop = 64;
     const padBottom = 64;
 
-    // Set logical (1x) dimensions on canvas so Chart.js scales once by devicePixelRatio
     const offscreenChartCanvas = document.createElement('canvas');
     offscreenChartCanvas.width = logicalWidth;
     offscreenChartCanvas.height = logicalHeight;
@@ -160,18 +146,22 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     offscreenChartCanvas.style.height = `${logicalHeight}px`;
 
     const chartType = chartInstance.config.type;
+    const srcOpts = chartInstance.options || {};
     const isDonut = chartType === 'doughnut';
     const isScatter = chartType === 'scatter';
     const isComparisonBar = chartInstance === Chart.instance;
-    const srcOpts = chartInstance.options || {};
+    const isHorizontalBar = chartType === 'bar' && srcOpts.indexAxis === 'y';
+    const hasHorizBarValues = Boolean(srcOpts.plugins?.horizontalBarValues?.display);
 
-    // Normalize labels so mobile & desktop always produce identical exports
     let clonedLabels = chartInstance.data.labels ? [...chartInstance.data.labels] : [];
     if (isComparisonBar) {
         clonedLabels = clonedLabels.map(lbl => {
             const flat = Array.isArray(lbl) ? lbl.join(' ') : String(lbl);
             return Utils.wrapLabel(flat, 20);
         });
+    } else if (isHorizontalBar) {
+        // Unwrap mobile-wrapped Y labels so desktop and mobile exports are identical
+        clonedLabels = clonedLabels.map(lbl => Array.isArray(lbl) ? lbl.join(' ') : String(lbl));
     }
 
     const clonedDatasets = chartInstance.data.datasets.map(ds => {
@@ -255,16 +245,6 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         };
     });
 
-    // Enforce desktop (top 8 + Other) slice breakdown on donuts even when triggered on mobile
-    if (isDonut && chartInstance._exportDetailKey && GeneralStats._exportDonutData?.[chartInstance._exportDetailKey]) {
-        const desktopDonut = GeneralStats._exportDonutData[chartInstance._exportDetailKey];
-        clonedLabels = [...desktopDonut.labels];
-        if (clonedDatasets[0]) {
-            clonedDatasets[0].data = [...desktopDonut.data];
-            clonedDatasets[0].backgroundColor = [...desktopDonut.colors];
-        }
-    }
-
     const clonedData = {
         labels: clonedLabels,
         datasets: clonedDatasets
@@ -281,7 +261,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         cutout: isDonut ? '38%' : undefined,
         layout: isDonut
             ? { padding: { top: 12, right: 24, bottom: 16, left: 24 } }
-            : { padding: { top: 14, right: 28, bottom: 12, left: 16 } },
+            : { padding: { top: 14, right: hasHorizBarValues ? 56 : 28, bottom: 12, left: 16 } },
         plugins: {
             legend: {
                 display: isDonut,
@@ -295,6 +275,9 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                     font: { family: "'Space Grotesk', sans-serif", size: 32, weight: '600' }
                 }
             },
+            horizontalBarValues: hasHorizBarValues
+                ? { display: true, color: EXPORT_THEME.titleColor, fontSize: 24, offset: 14 }
+                : { display: false },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),
                 text: srcOpts.plugins?.title?.text || '',
@@ -319,7 +302,11 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             if (!s) return;
 
             const isLogX = axis === 'x' && s.type === 'logarithmic';
-            const tickFontSize = (isComparisonBar && axis === 'x') ? 20 : (isLogX ? 22 : 24);
+            const tickFontSize = (isComparisonBar && axis === 'x')
+                ? 20
+                : (isHorizontalBar && axis === 'y')
+                    ? 22
+                    : (isLogX ? 22 : 24);
             const showGrid = s.grid ? s.grid.display !== false : true;
 
             const scaleCfg = {
@@ -339,6 +326,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             if (s.type !== undefined) scaleCfg.type = s.type;
             if (s.min !== undefined) scaleCfg.min = s.min;
             if (s.max !== undefined) scaleCfg.max = s.max;
+            if (s.grace !== undefined) scaleCfg.grace = s.grace;
             if (s.reverse !== undefined) scaleCfg.reverse = s.reverse;
             if (s.beginAtZero !== undefined) scaleCfg.beginAtZero = s.beginAtZero;
             if (typeof s.afterBuildTicks === 'function') scaleCfg.afterBuildTicks = s.afterBuildTicks;
@@ -356,6 +344,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             if (s.ticks) {
                 if (typeof s.ticks.callback === 'function') scaleCfg.ticks.callback = s.ticks.callback;
                 if (s.ticks.stepSize !== undefined) scaleCfg.ticks.stepSize = s.ticks.stepSize;
+                if (s.ticks.precision !== undefined) scaleCfg.ticks.precision = s.ticks.precision;
                 if (s.ticks.autoSkip !== undefined) scaleCfg.ticks.autoSkip = s.ticks.autoSkip;
                 if (s.ticks.maxRotation !== undefined) scaleCfg.ticks.maxRotation = s.ticks.maxRotation;
                 if (s.ticks.minRotation !== undefined) scaleCfg.ticks.minRotation = s.ticks.minRotation;
@@ -367,17 +356,21 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 scaleCfg.ticks.minRotation = 45;
             }
 
+            if (isHorizontalBar && axis === 'y') {
+                scaleCfg.ticks.autoSkip = false;
+            }
+
             exportOptions.scales[axis] = scaleCfg;
         });
     }
 
     const tempChart = new window.ChartJS(offscreenChartCanvas.getContext('2d'), {
         type: chartType,
+        plugins: hasHorizBarValues ? [horizontalBarValuePlugin] : [],
         data: clonedData,
         options: exportOptions
     });
 
-    // Calculate full-width balanced multi-row legend for Over Time (Filters) view
     const hasCustomLegend = isOverTime && OverTimeChart.sourceMode === 'filters' && clonedData.datasets.length > 0;
     const legendItems = hasCustomLegend
         ? clonedData.datasets.map(ds => ({
@@ -405,15 +398,10 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     finalCanvas.height = padTop + chartPxH + extraLegendHeight + padBottom;
 
     const ctx = finalCanvas.getContext('2d');
-
-    // Solid white background
     ctx.fillStyle = EXPORT_THEME.canvasBg;
     ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
-
-    // Draw high-DPI chart at exact 3200x1800 target dimensions
     ctx.drawImage(offscreenChartCanvas, padX, padTop, chartPxW, chartPxH);
 
-    // Draw full-width balanced high-readability legend for Over Time multi-ride exports
     if (hasCustomLegend && legendLayout) {
         const dividerY = padTop + chartPxH + 26;
         ctx.strokeStyle = EXPORT_THEME.dividerColor;
@@ -484,19 +472,9 @@ function simpleDownload(chartInstance, filename) {
     return downloadChart(chartInstance, false);
 }
 
-async function downloadGeneralChartsZip() {
+async function _exportChartsZip(chartsToExport, zipFilename) {
     if (typeof JSZip === 'undefined') return;
     const zip = new JSZip();
-    const chartsToExport = [
-        { instance: GeneralStats.instance, name: 'total-credits-over-time.png' },
-        { instance: GeneralStats.newCreditsInstance, name: 'new-credits-per-year.png' },
-        { instance: GeneralStats.mfrBreakdownInstance, name: 'manufacturer-breakdown.png' },
-        { instance: GeneralStats.newMfrBreakdownInstance, name: 'new-credit-manufacturer-breakdown.png' },
-        { instance: GeneralStats.parkBreakdownInstance, name: 'park-breakdown.png' },
-        { instance: GeneralStats.newParkBreakdownInstance, name: 'new-credit-park-breakdown.png' },
-        { instance: GeneralStats.ageDistributionInstance, name: 'coaster-age-distribution.png' },
-        { instance: GeneralStats.ratingAgeCorrInstance, name: 'rating-age-correlation.png' }
-    ];
 
     for (const target of chartsToExport) {
         if (!target.instance) continue;
@@ -509,12 +487,44 @@ async function downloadGeneralChartsZip() {
     const content = await zip.generateAsync({ type: 'blob' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(content);
-    link.download = `general-charts-summary-${currentYearStr}.zip`;
+    link.download = zipFilename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-Object.assign(window, { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip });
-export { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip };
+async function downloadGeneralChartsZip() {
+    const chartsToExport = [
+        { instance: GeneralStats.instance, name: 'total-credits-over-time.png' },
+        { instance: GeneralStats.newCreditsInstance, name: 'new-credits-per-year.png' },
+        { instance: GeneralStats.mfrBreakdownInstance, name: 'manufacturer-breakdown.png' },
+        { instance: GeneralStats.newMfrBreakdownInstance, name: 'new-credit-manufacturer-breakdown.png' },
+        { instance: GeneralStats.parkBreakdownInstance, name: 'park-breakdown.png' },
+        { instance: GeneralStats.newParkBreakdownInstance, name: 'new-credit-park-breakdown.png' },
+        { instance: GeneralStats.catBreakdownInstance, name: 'category-breakdown.png' },
+        { instance: GeneralStats.newCatBreakdownInstance, name: 'new-credit-category-breakdown.png' },
+        { instance: GeneralStats.continentBreakdownInstance, name: 'continent-breakdown.png' },
+        { instance: GeneralStats.statusBreakdownInstance, name: 'status-breakdown.png' },
+        { instance: GeneralStats.ageDistributionInstance, name: 'coaster-age-distribution.png' },
+        { instance: GeneralStats.ratingAgeCorrInstance, name: 'rating-age-correlation.png' }
+    ];
+    return _exportChartsZip(chartsToExport, `general-charts-summary-${currentYearStr}.zip`);
+}
+
+async function downloadTopRankedChartsZip() {
+    const tier = TopRankedStats.tier || 50;
+    const chartsToExport = [
+        { instance: TopRankedStats.newCreditsInstance, name: `top-${tier}-new-credits-per-year.png` },
+        { instance: TopRankedStats.mfrBreakdownInstance, name: `top-${tier}-manufacturer-breakdown.png` },
+        { instance: TopRankedStats.parkBreakdownInstance, name: `top-${tier}-park-breakdown.png` },
+        { instance: TopRankedStats.catBreakdownInstance, name: `top-${tier}-category-breakdown.png` },
+        { instance: TopRankedStats.continentBreakdownInstance, name: `top-${tier}-continent-breakdown.png` },
+        { instance: TopRankedStats.statusBreakdownInstance, name: `top-${tier}-status-breakdown.png` },
+        { instance: TopRankedStats.ageDistributionInstance, name: `top-${tier}-coaster-age-distribution.png` }
+    ];
+    return _exportChartsZip(chartsToExport, `top-${tier}-charts-summary-${currentYearStr}.zip`);
+}
+
+Object.assign(window, { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip });
+export { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip };
