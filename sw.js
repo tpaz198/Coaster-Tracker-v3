@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coaster-tracker-v3-eoy-v1';
+const CACHE_NAME = 'coaster-tracker-v3-eoy-v2';
 const PRECACHE_ASSETS = [
     './', './index.html', './manifest.json', './css/tokens.css', './css/styles.css',
     './js/state.js', './js/storage.js', './js/render.js', './js/charts.js',

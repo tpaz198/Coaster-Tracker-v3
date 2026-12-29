@@ -683,7 +683,7 @@ h1 {
   width: fit-content;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-#statisticsTab .chart-type-toggle { width: 19rem; max-width: 100%; }
+#statisticsTab .chart-type-toggle,
 #statisticsTab .stats-level-toggle { width: 27rem; max-width: 100%; }
 #statisticsTab .chart-type-toggle .chart-type-btn { flex: 1; text-align: center; }
 .top-tier-toggle { margin-bottom: 1rem; }
@@ -1408,8 +1408,9 @@ h1 {
   .coaster-table { font-size: 0.86rem; }
   .coaster-table td { font-size: 0.86rem; }
   .coaster-table td.comments-cell { font-size: 0.9rem; min-width: 200px; width: 300px; }
+  #statisticsTab .chart-type-toggle,
   #statisticsTab .stats-level-toggle { width: 100%; }
-  #statisticsTab .stats-level-toggle .chart-type-btn { padding: 0.52rem 0.65rem; font-size: 0.84rem; }
+  #statisticsTab .chart-type-toggle .chart-type-btn { padding: 0.52rem 0.65rem; font-size: 0.84rem; }
   .chart-aspect-wrapper { aspect-ratio: 4 / 5; min-height: 300px; height: auto; max-width: 100%; }
   .ot-legend-label { font-size: 12px; }
   .ranking-item { padding: 0.85rem 1rem; gap: 0.85rem; }

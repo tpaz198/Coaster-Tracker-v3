@@ -160,8 +160,11 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             return Utils.wrapLabel(flat, 20);
         });
     } else if (isHorizontalBar) {
-        // Unwrap mobile-wrapped Y labels so desktop and mobile exports are identical
-        clonedLabels = clonedLabels.map(lbl => Array.isArray(lbl) ? lbl.join(' ') : String(lbl));
+        // Normalize Y labels for export parity across mobile & desktop
+        clonedLabels = clonedLabels.map(lbl => {
+            const flat = Array.isArray(lbl) ? lbl.join(' ') : String(lbl);
+            return hasHorizBarValues ? Utils.wrapLabel(flat, 24) : flat;
+        });
     }
 
     const clonedDatasets = chartInstance.data.datasets.map(ds => {
@@ -261,7 +264,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         cutout: isDonut ? '38%' : undefined,
         layout: isDonut
             ? { padding: { top: 12, right: 24, bottom: 16, left: 24 } }
-            : { padding: { top: 14, right: hasHorizBarValues ? 56 : 28, bottom: 12, left: 16 } },
+            : { padding: { top: 14, right: hasHorizBarValues ? 36 : 28, bottom: 12, left: 16 } },
         plugins: {
             legend: {
                 display: isDonut,
@@ -276,7 +279,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 }
             },
             horizontalBarValues: hasHorizBarValues
-                ? { display: true, color: EXPORT_THEME.titleColor, fontSize: 24, offset: 14 }
+                ? { display: true, insideColor: '#ffffff', outsideColor: EXPORT_THEME.titleColor, fontSize: 25, offset: 12 }
                 : { display: false },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),
@@ -302,11 +305,15 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             if (!s) return;
 
             const isLogX = axis === 'x' && s.type === 'logarithmic';
+            const isBreakdownY = hasHorizBarValues && axis === 'y';
             const tickFontSize = (isComparisonBar && axis === 'x')
                 ? 20
-                : (isHorizontalBar && axis === 'y')
-                    ? 22
-                    : (isLogX ? 22 : 24);
+                : isBreakdownY
+                    ? 27
+                    : (isHorizontalBar && axis === 'y')
+                        ? 22
+                        : (isLogX ? 22 : 24);
+            const tickFontWeight = isBreakdownY ? '700' : '600';
             const showGrid = s.grid ? s.grid.display !== false : true;
 
             const scaleCfg = {
@@ -317,9 +324,9 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                     lineWidth: 1
                 },
                 ticks: {
-                    color: EXPORT_THEME.tickColor,
-                    padding: 8,
-                    font: { family: "'Space Grotesk', sans-serif", size: tickFontSize, weight: '600' }
+                    color: isBreakdownY ? EXPORT_THEME.titleColor : EXPORT_THEME.tickColor,
+                    padding: isBreakdownY ? 12 : 8,
+                    font: { family: "'Space Grotesk', sans-serif", size: tickFontSize, weight: tickFontWeight }
                 }
             };
 
@@ -517,7 +524,6 @@ async function downloadTopRankedChartsZip() {
     const chartsToExport = [
         { instance: TopRankedStats.newCreditsInstance, name: `top-${tier}-new-credits-per-year.png` },
         { instance: TopRankedStats.mfrBreakdownInstance, name: `top-${tier}-manufacturer-breakdown.png` },
-        { instance: TopRankedStats.parkBreakdownInstance, name: `top-${tier}-park-breakdown.png` },
         { instance: TopRankedStats.catBreakdownInstance, name: `top-${tier}-category-breakdown.png` },
         { instance: TopRankedStats.continentBreakdownInstance, name: `top-${tier}-continent-breakdown.png` },
         { instance: TopRankedStats.statusBreakdownInstance, name: `top-${tier}-status-breakdown.png` },

@@ -12,15 +12,36 @@ const horizontalBarValuePlugin = {
         const data = chart.data.datasets[0]?.data || [];
         if (!meta || !meta.data) return;
 
+        const fontSize = cfg.fontSize || 15;
         ctx.save();
-        ctx.font = `700 ${cfg.fontSize || 15}px 'Space Grotesk', sans-serif`;
-        ctx.fillStyle = cfg.color || '#f8fafc';
-        ctx.textAlign = 'left';
+        ctx.font = `700 ${fontSize}px 'Space Grotesk', sans-serif`;
         ctx.textBaseline = 'middle';
+
         meta.data.forEach((bar, i) => {
             const val = data[i];
             if (val === null || val === undefined) return;
-            ctx.fillText(String(val), bar.x + (cfg.offset || 8), bar.y);
+            const text = String(val);
+            const barLeft = Math.min(bar.base, bar.x);
+            const barRight = Math.max(bar.base, bar.x);
+            const barWidth = barRight - barLeft;
+            const textWidth = ctx.measureText(text).width;
+
+            if (barWidth >= textWidth + 10) {
+                ctx.textAlign = 'center';
+                ctx.fillStyle = cfg.insideColor || '#ffffff';
+                ctx.shadowColor = 'rgba(6, 16, 31, 0.55)';
+                ctx.shadowBlur = 4;
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 1;
+                ctx.fillText(text, (barLeft + barRight) / 2, bar.y);
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+            } else {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = cfg.outsideColor || cfg.color || '#f8fafc';
+                ctx.fillText(text, barRight + (cfg.offset || 8), bar.y);
+            }
         });
         ctx.restore();
     }
@@ -189,7 +210,8 @@ const ChartManager = {
     },
 
     createBreakdownBarConfig(titleText, detailStore, detailKey, tokens) {
-        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs, isMobile } = tokens;
+        const yTickSize = isMobile ? Math.max(15, fs.ticks) : fs.ticks + 3;
         return {
             type: 'bar',
             plugins: [horizontalBarValuePlugin],
@@ -199,6 +221,8 @@ const ChartManager = {
                     label: 'Credits',
                     data: [],
                     backgroundColor: [],
+                    categoryPercentage: 0.90,
+                    barPercentage: 0.92,
                     borderRadius: { topRight: 6, bottomRight: 6, topLeft: 0, bottomLeft: 0 },
                     borderSkipped: false
                 }]
@@ -208,13 +232,14 @@ const ChartManager = {
                 responsive: true,
                 maintainAspectRatio: false,
                 aspectRatio: 16 / 9,
-                layout: { padding: { right: 24 } },
+                layout: { padding: { right: 16 } },
                 plugins: {
                     legend: { display: false },
                     horizontalBarValues: {
                         display: true,
-                        color: textColor,
-                        fontSize: Math.max(13, fs.ticks - 1),
+                        insideColor: '#ffffff',
+                        outsideColor: textColor,
+                        fontSize: Math.max(14, fs.ticks),
                         offset: 8
                     },
                     title: {
@@ -245,7 +270,7 @@ const ChartManager = {
                 scales: {
                     x: {
                         beginAtZero: true,
-                        grace: '12%',
+                        grace: '6%',
                         grid: { color: borderColor },
                         title: {
                             display: true,
@@ -263,8 +288,9 @@ const ChartManager = {
                         grid: { display: false },
                         ticks: {
                             autoSkip: false,
-                            font: { family: this.FONT_FAMILY, size: fs.ticks, weight: '600' },
-                            color: tickColor
+                            padding: 8,
+                            font: { family: this.FONT_FAMILY, size: yTickSize, weight: '700' },
+                            color: textColor
                         }
                     }
                 }
@@ -333,7 +359,8 @@ const ChartManager = {
 
     updateBreakdownBarChart(chart, dataObj, titleText, tokens) {
         if (!chart) return;
-        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
+        const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs, isMobile } = tokens;
+        const yTickSize = isMobile ? Math.max(15, fs.ticks) : fs.ticks + 3;
         chart.data.labels = dataObj.labels;
         chart.data.datasets[0].data = dataObj.data;
         chart.data.datasets[0].backgroundColor = dataObj.colors;
@@ -341,8 +368,9 @@ const ChartManager = {
         chart.options.plugins.title.color = textColor;
         chart.options.plugins.title.font.size = fs.title;
         if (chart.options.plugins.horizontalBarValues) {
-            chart.options.plugins.horizontalBarValues.color = textColor;
-            chart.options.plugins.horizontalBarValues.fontSize = Math.max(13, fs.ticks - 1);
+            chart.options.plugins.horizontalBarValues.insideColor = '#ffffff';
+            chart.options.plugins.horizontalBarValues.outsideColor = textColor;
+            chart.options.plugins.horizontalBarValues.fontSize = Math.max(14, fs.ticks);
         }
         chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
         chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
@@ -351,8 +379,8 @@ const ChartManager = {
         chart.options.scales.x.ticks.color = tickColor;
         chart.options.scales.x.ticks.font.size = fs.ticks;
         chart.options.scales.x.grid.color = borderColor;
-        chart.options.scales.y.ticks.color = tickColor;
-        chart.options.scales.y.ticks.font.size = fs.ticks;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.ticks.font = { family: this.FONT_FAMILY, size: yTickSize, weight: '700' };
     },
 
     updateDonutChart(chart, dataObj, titleText, tokens) {
@@ -372,7 +400,7 @@ const ChartManager = {
         chart.options.plugins.tooltip.bodyFont.size = fs.tooltipBody;
     },
 
-    buildAgeBins(entries, currentYearNum) {
+    buildAgeBins(entries, currentYearNum, omitEmpty = false) {
         const ageBins = { 'Pre-1970': 0 };
         for (let y = 1970; y <= currentYearNum; y += 5) {
             ageBins[`${y}-${y + 4}`] = 0;
@@ -388,8 +416,13 @@ const ChartManager = {
                 ageBins[label] = (ageBins[label] || 0) + 1;
             }
         });
-        const labels = Object.keys(ageBins);
-        const data = Object.values(ageBins);
+        let binEntries = Object.entries(ageBins);
+        if (omitEmpty) {
+            const nonEmpty = binEntries.filter(([, count]) => count > 0);
+            if (nonEmpty.length > 0) binEntries = nonEmpty;
+        }
+        const labels = binEntries.map(([lbl]) => lbl);
+        const data = binEntries.map(([, count]) => count);
         const numBins = labels.length;
         const colors = labels.map((_, i) => {
             const factor = numBins > 1 ? (i / (numBins - 1)) : 1.0;
@@ -759,19 +792,18 @@ const TopRankedStats = {
     tier: 50,
     newCreditsInstance: null,
     mfrBreakdownInstance: null,
-    parkBreakdownInstance: null,
     catBreakdownInstance: null,
     continentBreakdownInstance: null,
     statusBreakdownInstance: null,
     ageDistributionInstance: null,
-    _otherDetails: { mfr: [], park: [], cat: [] },
+    _otherDetails: { mfr: [], cat: [] },
     _newCreditsByYear: [],
 
     initialize() {
         const tokens = ChartManager.getThemeTokens();
         const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
 
-        this._otherDetails = { mfr: [], park: [], cat: [] };
+        this._otherDetails = { mfr: [], cat: [] };
         this._newCreditsByYear = [];
 
         this.newCreditsInstance = new window.ChartJS(Utils.getElement('topNewCreditsChart').getContext('2d'), {
@@ -819,10 +851,6 @@ const TopRankedStats = {
         this.mfrBreakdownInstance = new window.ChartJS(
             Utils.getElement('topManufacturerBreakdownChart').getContext('2d'),
             ChartManager.createBreakdownBarConfig('Top 50 Manufacturer Breakdown', this._otherDetails, 'mfr', tokens)
-        );
-        this.parkBreakdownInstance = new window.ChartJS(
-            Utils.getElement('topParkBreakdownChart').getContext('2d'),
-            ChartManager.createBreakdownBarConfig('Top 50 Park Breakdown', this._otherDetails, 'park', tokens)
         );
         this.catBreakdownInstance = new window.ChartJS(
             Utils.getElement('topCategoryBreakdownChart').getContext('2d'),
@@ -903,16 +931,14 @@ const TopRankedStats = {
         this.newCreditsInstance.data.datasets[0].backgroundColor = yearLabels.map((_, i) => ChartManager.BAR_YEAR_PALETTE[i % ChartManager.BAR_YEAR_PALETTE.length]);
         this.newCreditsInstance.options.plugins.title.text = `Top ${tier} New Credits Per Year (As of ${currentYearStr})`;
 
-        const mfrCounts = {}, parkCounts = {}, catCounts = {}, continentCounts = {}, statusCounts = {};
+        const mfrCounts = {}, catCounts = {}, continentCounts = {}, statusCounts = {};
         topEntries.forEach(({ master }) => {
             const mfr = ChartManager.abbreviateMfr(master.manufacturer);
-            const park = ChartManager.abbreviatePark(master.park);
             const cat = Utils.normalizeCategory(master.category) || 'Other';
             const continent = Utils.getParkContinent(master.park) || 'Unknown';
             const status = master.status || 'Unknown';
 
             mfrCounts[mfr] = (mfrCounts[mfr] || 0) + 1;
-            parkCounts[park] = (parkCounts[park] || 0) + 1;
             catCounts[cat] = (catCounts[cat] || 0) + 1;
             continentCounts[continent] = (continentCounts[continent] || 0) + 1;
             statusCounts[status] = (statusCounts[status] || 0) + 1;
@@ -922,12 +948,6 @@ const TopRankedStats = {
             this.mfrBreakdownInstance,
             ChartManager.processBreakdownBarData(mfrCounts, 8, this._otherDetails, 'mfr', false),
             `Top ${tier} Manufacturer Breakdown (${currentYearStr})`,
-            tokens
-        );
-        ChartManager.updateBreakdownBarChart(
-            this.parkBreakdownInstance,
-            ChartManager.processBreakdownBarData(parkCounts, 8, this._otherDetails, 'park', false),
-            `Top ${tier} Park Breakdown (${currentYearStr})`,
             tokens
         );
         ChartManager.updateBreakdownBarChart(
@@ -949,7 +969,7 @@ const TopRankedStats = {
             tokens
         );
 
-        const ageResult = ChartManager.buildAgeBins(topEntries, new Date().getFullYear());
+        const ageResult = ChartManager.buildAgeBins(topEntries, new Date().getFullYear(), true);
         this.ageDistributionInstance.data.labels = ageResult.labels;
         this.ageDistributionInstance.data.datasets[0].data = ageResult.data;
         this.ageDistributionInstance.data.datasets[0].backgroundColor = ageResult.colors;
@@ -988,7 +1008,6 @@ const TopRankedStats = {
         [
             this.newCreditsInstance,
             this.mfrBreakdownInstance,
-            this.parkBreakdownInstance,
             this.catBreakdownInstance,
             this.continentBreakdownInstance,
             this.statusBreakdownInstance,
@@ -1758,7 +1777,6 @@ const OverTimeChart = {
             [
                 TopRankedStats.newCreditsInstance,
                 TopRankedStats.mfrBreakdownInstance,
-                TopRankedStats.parkBreakdownInstance,
                 TopRankedStats.catBreakdownInstance,
                 TopRankedStats.ageDistributionInstance
             ].forEach(c => syncCartesian(c, r));
