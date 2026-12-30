@@ -511,15 +511,15 @@ async function init() {
 
     let localProfile = null;
     try {
-        localProfile = await localforage.getItem('thomasTrackerProfile_v3_base359');
+        localProfile = await localforage.getItem('thomasTrackerProfile_v3_eoy2026');
         
     // Migration path from localStorage to IndexedDB
         if (!localProfile) {
-            const legacyProfile = localStorage.getItem('thomasTrackerProfile_v3_base359');
+            const legacyProfile = localStorage.getItem('thomasTrackerProfile_v3_eoy2026');
             if (legacyProfile) {
                 localProfile = JSON.parse(legacyProfile);
-                await localforage.setItem('thomasTrackerProfile_v3_base359', localProfile);
-                localStorage.removeItem('thomasTrackerProfile_v3_base359'); // Remove legacy data
+                await localforage.setItem('thomasTrackerProfile_v3_eoy2026', localProfile);
+                localStorage.removeItem('thomasTrackerProfile_v3_eoy2026'); // Remove legacy data
                 console.log("Profile migrated from localStorage to IndexedDB!");
             }
         }
@@ -534,7 +534,7 @@ async function init() {
         try {
             window.userProfile = await fetchWithRetry('./thomas_tracker_profile.json?v=' + Date.now());
             console.log("Profile automatically loaded from GitHub!");
-            await localforage.setItem('thomasTrackerProfile_v3_base359', userProfile);
+            await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
         } catch(e) {
             console.log("No profile found locally or on GitHub, starting fresh.");
             window.userProfile = {};

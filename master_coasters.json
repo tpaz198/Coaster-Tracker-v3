@@ -133,7 +133,7 @@
     "name": "Hyperia",
     "park": "Thorpe Park",
     "manufacturer": "Mack Rides",
-    "category": "Non-Inverting Steel",
+    "category": "Inverting Steel",
     "type": "Hyper Looper",
     "openingYear": "2024",
     "lastRide": "2025",
@@ -170,7 +170,7 @@
     "status": "Operating"
   },
   "kentucky_kingdom_storm_chaser": {
-    "name": "Storm Chaser",
+    "name": "Wind (Storm) Chaser",
     "park": "Kentucky Kingdom",
     "manufacturer": "Rocky Mountain Construction",
     "category": "Hybrid",
@@ -377,7 +377,7 @@
     "type": "Flying Dutchman",
     "openingYear": "2001",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "hersheypark_storm_runner": {
     "name": "Storm Runner",
@@ -450,7 +450,7 @@
     "status": "Operating"
   },
   "six_flags_great_adventure_jersey_devil": {
-    "name": "Jersey Devil",
+    "name": "Jersey Devil Coaster",
     "park": "Six Flags Great Adventure",
     "manufacturer": "Rocky Mountain Construction",
     "category": "Inverting Steel",
@@ -503,7 +503,7 @@
     "name": "Guardians of the Galaxy: Cosmic Rewind",
     "park": "EPCOT",
     "manufacturer": "Vekoma",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "3D Coaster",
     "openingYear": "2022",
     "lastRide": "2024",
@@ -917,7 +917,7 @@
     "type": "Custom Looper",
     "openingYear": "1993",
     "lastRide": "2023",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "carowinds_copperhead_strike": {
     "name": "Copperhead Strike",
@@ -1307,7 +1307,7 @@
     "type": "Woodie",
     "openingYear": "1917",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "parc_ast_rix_trace_du_hourra": {
     "name": "Trace du Hourra",
@@ -1367,7 +1367,7 @@
     "type": "Launch Coaster",
     "openingYear": "1999",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "canada_s_wonderland_dragon_fyre": {
     "name": "Dragon Fyre",
@@ -1577,7 +1577,7 @@
     "type": "Suspended Looping Coaster",
     "openingYear": "1995",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "kings_dominion_backlot_stunt_coaster": {
     "name": "Backlot Stunt Coaster",
@@ -1723,20 +1723,20 @@
     "name": "Primeval Whirl",
     "park": "Animal Kingdom",
     "manufacturer": "Reverchon Industries",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Spinning Wild Mouse",
     "openingYear": "2002",
     "lastRide": "2018",
     "status": "Defunct"
   },
   "six_flags_america_rajun_cajun": {
-    "name": "Rajun Cajun",
-    "park": "Six Flags America",
+    "name": "Barrels O' Fun (Rajun Cajun)",
+    "park": "Six Flags Great Adventure",
     "manufacturer": "Zamperla",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Spinning Wild Mouse",
-    "openingYear": "2014",
-    "lastRide": "2024",
+    "openingYear": "2004",
+    "lastRide": "2026",
     "status": "Operating"
   },
   "blackpool_pleasure_beach_nickelodeon_streak": {
@@ -1794,7 +1794,7 @@
     "park": "Rye Playland",
     "manufacturer": "Zamperla",
     "category": "Inverting Steel",
-    "type": "Volaire",
+    "type": "Volare",
     "openingYear": "2004",
     "lastRide": "Pre 2010",
     "status": "SBNO"
@@ -1804,7 +1804,7 @@
     "park": "Knott's Berry Farm",
     "manufacturer": "Zamperla",
     "category": "Launched",
-    "type": "Launched Family Coaster",
+    "type": "Moto Coaster",
     "openingYear": "2008",
     "lastRide": "2023",
     "status": "Operating"
@@ -2087,7 +2087,7 @@
     "type": "Woodie",
     "openingYear": "1998",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "blackpool_pleasure_beach_big_dipper": {
     "name": "Big Dipper",
@@ -2124,7 +2124,7 @@
     "park": "Six Flags Darien Lake",
     "manufacturer": "Zamperla",
     "category": "Launched",
-    "type": "Family Launch Coaster",
+    "type": "Moto Coaster",
     "openingYear": "2008",
     "lastRide": "2024",
     "status": "Operating"
@@ -2153,7 +2153,7 @@
     "name": "Wonder Mountain's Gudardian",
     "park": "Canada's Wonderland",
     "manufacturer": "ART Engineering",
-    "category": "Non-Inverting Steel",
+    "category": "Other",
     "type": "Dark Ride Coaster / Shooter",
     "openingYear": "2014",
     "lastRide": "2025",
@@ -2373,7 +2373,7 @@
     "name": "Roller Soaker",
     "park": "Hersheypark",
     "manufacturer": "Setpoint",
-    "category": "Inverting Steel",
+    "category": "Other",
     "type": "Water Coaster",
     "openingYear": "2002",
     "lastRide": "2012",
@@ -2400,7 +2400,7 @@
     "status": "Operating"
   },
   "magic_kingdom_the_barnstormer": {
-    "name": "The Barnstormer",
+    "name": "Barnstormer",
     "park": "Magic Kingdom",
     "manufacturer": "Vekoma",
     "category": "Non-Inverting Steel",
@@ -2433,7 +2433,7 @@
     "name": "Flying Ace Aerial Chase",
     "park": "Kings Island",
     "manufacturer": "Vekoma",
-    "category": "Inverting Steel",
+    "category": "Non-Inverting Steel",
     "type": "Family Invert",
     "openingYear": "2001",
     "lastRide": "2022",
@@ -2524,7 +2524,7 @@
     "park": "Luna Park Coney Island",
     "manufacturer": "Zamperla",
     "category": "Inverting Steel",
-    "type": "Volaire",
+    "type": "Volare",
     "openingYear": "2002",
     "lastRide": "2022",
     "status": "Operating"
@@ -2547,7 +2547,7 @@
     "type": "Floorless",
     "openingYear": "2018",
     "lastRide": "2025",
-    "status": "Operating"
+    "status": "Defunct"
   },
   "six_flags_great_adventure_green_lantern": {
     "name": "Green Lantern",
@@ -2694,7 +2694,7 @@
     "park": "Wiener Prater",
     "manufacturer": "Zamperla",
     "category": "Inverting Steel",
-    "type": "Volaire",
+    "type": "Volare",
     "openingYear": "",
     "lastRide": "2026",
     "status": "Operating"
@@ -2763,7 +2763,7 @@
     "name": "Arthur",
     "park": "Europa-Park",
     "manufacturer": "Mack Rides",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Spinning Inverted Dark Ride Coaster",
     "openingYear": "",
     "lastRide": "2026",
@@ -2790,7 +2790,7 @@
     "status": "Operating"
   },
   "europa_park_blue_fire": {
-    "name": "Blue Fire",
+    "name": "Blue Fire Megacoaster",
     "park": "Europa-Park",
     "manufacturer": "Mack Rides",
     "category": "Launched",
@@ -2903,7 +2903,7 @@
     "name": "Ukko",
     "park": "Linnanmäki",
     "manufacturer": "Maurer",
-    "category": "Shuttle",
+    "category": "Inverting Steel",
     "type": "Sky Loop",
     "openingYear": "2011",
     "lastRide": "2026",
@@ -3003,7 +3003,7 @@
     "name": "Neo's Twister",
     "park": "PowerPark",
     "manufacturer": "Fabbri",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Spinning Wild Mouse",
     "openingYear": "2011",
     "lastRide": "2026",
@@ -3043,7 +3043,7 @@
     "name": "Dragon Roller Coaster",
     "park": "Energylandia",
     "manufacturer": "Vekoma",
-    "category": "Inverting Steel",
+    "category": "Non-Inverting Steel",
     "type": "Suspended Family Coaster",
     "openingYear": "2015",
     "lastRide": "2026",
@@ -3073,7 +3073,7 @@
     "name": "Happy Loops",
     "park": "Energylandia",
     "manufacturer": "SBF Visa",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Family Spinner",
     "openingYear": "2017",
     "lastRide": "2026",
@@ -3093,7 +3093,7 @@
     "name": "Hyperion",
     "park": "Energylandia",
     "manufacturer": "Intamin",
-    "category": "Non-Inverting Steel",
+    "category": "Inverting Steel",
     "type": "Hypercoaster",
     "openingYear": "2018",
     "lastRide": "2026",
@@ -3182,8 +3182,8 @@
   "energylandia_viking": {
     "name": "Viking",
     "park": "Energylandia",
-    "manufacturer": "",
-    "category": "Non-Inverting Steel",
+    "manufacturer": "SBF Visa",
+    "category": "Spinning",
     "type": "Spinning Wild Mouse",
     "openingYear": "2014",
     "lastRide": "2026",
@@ -3223,7 +3223,7 @@
     "name": "F.L.Y.",
     "park": "Phantasialand",
     "manufacturer": "Vekoma",
-    "category": "Inverting Steel",
+    "category": "Launched",
     "type": "Launched Flyer",
     "openingYear": "2020",
     "lastRide": "2026",
@@ -3273,7 +3273,7 @@
     "name": "Dizzy Mouse",
     "park": "Wiener Prater",
     "manufacturer": "Reverchon Industries",
-    "category": "Non-Inverting Steel",
+    "category": "Spinning",
     "type": "Spinning Wild Mouse",
     "openingYear": "1998",
     "lastRide": "2026",
@@ -3313,7 +3313,7 @@
     "name": "Roller Ball",
     "park": "Wiener Prater",
     "manufacturer": "RES Rides",
-    "category": "Non-Inverting Steel",
+    "category": "Other",
     "type": "Roller Ball",
     "openingYear": "2020",
     "lastRide": "2026",
@@ -3413,7 +3413,7 @@
     "name": "Lisebergbanan",
     "park": "Liseberg",
     "manufacturer": "Zierer",
-    "category": "Hybrid",
+    "category": "Non-Inverting Steel",
     "type": "Mine Train",
     "openingYear": "1987",
     "lastRide": "2026",
@@ -3452,7 +3452,7 @@
   "traveling_wilde_maus__left_": {
     "name": "Wilde Maus (Left)",
     "park": "Traveling",
-    "manufacturer": "",
+    "manufacturer": "Mack Rides",
     "category": "Non-Inverting Steel",
     "type": "Dueling Wild Mouse",
     "openingYear": "",
@@ -3586,6 +3586,26 @@
     "category": "Non-Inverting Steel",
     "type": "Roller Skater",
     "openingYear": "1991",
+    "lastRide": "2026",
+    "status": "Operating"
+  },
+  "plopsaland_deutschland_100__wolf": {
+    "name": "100% Wolf",
+    "park": "Plopsaland Deutschland",
+    "manufacturer": "Gerstlauer",
+    "category": "Non-Inverting Steel",
+    "type": "Family Coaster",
+    "openingYear": "2026",
+    "lastRide": "2026",
+    "status": "Operating"
+  },
+  "phantasialand_colorado_adventure": {
+    "name": "Colorado Adventure",
+    "park": "Phantasialand",
+    "manufacturer": "Vekoma",
+    "category": "Non-Inverting Steel",
+    "type": "Mine Train",
+    "openingYear": "1996",
     "lastRide": "2026",
     "status": "Operating"
   }

@@ -93,7 +93,7 @@ async function sanitizeProfileData() {
 
     if (mutated) {
         try {
-            await localforage.setItem('thomasTrackerProfile_v3_base359', userProfile);
+            await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
         } catch (err) {
             console.error("Failed to persist sanitized profile", err);
         }
@@ -136,7 +136,7 @@ function setUnsavedChanges(state) {
 async function saveProfileToLocal() {
     setUnsavedChanges(true);
     try {
-        await localforage.setItem('thomasTrackerProfile_v3_base359', userProfile);
+        await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
     } catch (err) {
         console.error("Failed to save to IndexedDB", err);
     }
