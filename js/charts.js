@@ -13,9 +13,17 @@ const horizontalBarValuePlugin = {
         if (!meta || !meta.data) return;
 
         const fontSize = cfg.fontSize || 15;
+        const fontFamily = (typeof ChartManager !== 'undefined' && ChartManager.FONT_FAMILY)
+            ? ChartManager.FONT_FAMILY
+            : "'IBM Plex Sans', sans-serif";
+
         ctx.save();
-        ctx.font = `700 ${fontSize}px 'Space Grotesk', sans-serif`;
+        ctx.font = `700 ${fontSize}px ${fontFamily}`;
         ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
 
         meta.data.forEach((bar, i) => {
             const val = data[i];
@@ -26,11 +34,11 @@ const horizontalBarValuePlugin = {
             const barWidth = barRight - barLeft;
             const textWidth = ctx.measureText(text).width;
 
-            const padX = cfg.boxPadX ?? Math.max(7, Math.round(fontSize * 0.48));
-            const padY = cfg.boxPadY ?? Math.max(3, Math.round(fontSize * 0.24));
+            const padX = cfg.boxPadX ?? Math.max(8, Math.round(fontSize * 0.52));
+            const padY = cfg.boxPadY ?? Math.max(4, Math.round(fontSize * 0.28));
             const boxW = textWidth + padX * 2;
             const boxH = fontSize + padY * 2;
-            const radius = cfg.boxRadius ?? Math.min(8, Math.round(boxH * 0.34));
+            const radius = cfg.boxRadius ?? Math.min(8, Math.round(boxH * 0.36));
 
             if (barWidth >= boxW + 8) {
                 const cx = (barLeft + barRight) / 2;
@@ -49,10 +57,10 @@ const horizontalBarValuePlugin = {
                     ctx.arcTo(bx, by, bx + boxW, by, radius);
                     ctx.closePath();
                 }
-                ctx.fillStyle = cfg.boxFill || 'rgba(11, 14, 20, 0.76)';
+                ctx.fillStyle = cfg.boxFill || 'rgba(11, 14, 20, 0.84)';
                 ctx.fill();
-                ctx.lineWidth = cfg.boxBorderWidth || 1.25;
-                ctx.strokeStyle = cfg.boxBorder || 'rgba(255, 255, 255, 0.30)';
+                ctx.lineWidth = cfg.boxBorderWidth || 1.4;
+                ctx.strokeStyle = cfg.boxBorder || 'rgba(255, 255, 255, 0.42)';
                 ctx.stroke();
 
                 ctx.textAlign = 'center';
@@ -69,21 +77,24 @@ const horizontalBarValuePlugin = {
 };
 
 const ChartManager = {
-    FONT_FAMILY: "'Space Grotesk', sans-serif",
+    FONT_FAMILY: (typeof getComputedStyle === 'function' && getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim()) || "'IBM Plex Sans', sans-serif",
     // Distinct blue-anchored editorial palette for Breakdown bar & donut charts
+    // Okabe-Ito / Nature-inspired academic palette (colorblind-considerate, tuned for dark UI + white export)
+    SERIES_PRIMARY: '#5fa8d3',
+    SERIES_ACCENT: '#8ecae6',
     DONUT_PALETTE: [
-        '#0ea5e9', '#10b981', '#6366f1', '#f59e0b', '#1d4ed8',
-        '#f43f5e', '#06b6d4', '#a855f7', '#14b8a6', '#fb923c',
-        '#38bdf8', '#ec4899'
+        '#5fa8d3', '#d97724', '#3ca38b', '#c9626b', '#d4b33b',
+        '#8f78ba', '#7098c9', '#82a85f', '#d48aa8', '#4d9eb3',
+        '#e09653', '#6b7fd1', '#47b89c', '#c77f54', '#9aa7b8'
     ],
     BAR_YEAR_PALETTE: [
-        '#1d4ed8', '#06b6d4', '#8b5cf6', '#10b981', '#f59e0b',
-        '#0ea5e9', '#f43f5e', '#6366f1', '#14b8a6', '#fb923c'
+        '#3b7ea1', '#2e8b75', '#d97724', '#7b61a6', '#c94a53',
+        '#5fa8d3', '#c9a227', '#6e8c52', '#b86b8a', '#5a6fb8'
     ],
     STATUS_COLORS: {
-        'Operating': '#10b981',
-        'SBNO': '#f59e0b',
-        'Defunct': '#f43f5e',
+        'Operating': '#2e8b75',
+        'SBNO': '#c9a227',
+        'Defunct': '#c94a53',
         'Unknown': '#64748b'
     },
     MFR_ABBR_MAP: {
@@ -260,6 +271,10 @@ const ChartManager = {
                         display: true,
                         insideColor: '#ffffff',
                         outsideColor: textColor,
+                        boxFill: 'rgba(11, 14, 20, 0.84)',
+                        boxBorder: 'rgba(255, 255, 255, 0.42)',
+                        boxBorderWidth: 1.4,
+                        boxRadius: 6,
                         fontSize: Math.max(14, fs.ticks),
                         offset: 8
                     },
@@ -447,9 +462,9 @@ const ChartManager = {
         const numBins = labels.length;
         const colors = labels.map((_, i) => {
             const factor = numBins > 1 ? (i / (numBins - 1)) : 1.0;
-            const hue = Math.round(252 - (82 * factor));
-            const saturation = Math.round(64 + (26 * factor));
-            const lightness = Math.round(48 + (12 * factor));
+            const hue = Math.round(228 - (58 * factor));
+            const saturation = Math.round(40 + (18 * factor));
+            const lightness = Math.round(48 + (10 * factor));
             return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
         });
         return { labels, data, colors };
@@ -494,7 +509,7 @@ const GeneralStats = {
                     borderWidth: 3.5,
                     tension: 0.35,
                     fill: 'start',
-                    backgroundColor: ChartManager.createAreaGradient('rgba(56, 189, 248, 0.36)', 'rgba(59, 130, 246, 0.02)'),
+                    backgroundColor: ChartManager.createAreaGradient('rgba(95, 168, 211, 0.30)', 'rgba(59, 126, 161, 0.02)'),
                     pointRadius: 8,
                     pointHoverRadius: 11,
                     pointBorderWidth: 2.5
@@ -700,10 +715,10 @@ const GeneralStats = {
 
         this.instance.data.labels = labels;
         this.instance.data.datasets[0].data = totalData;
-        this.instance.data.datasets[0].borderColor = color;
+        this.instance.data.datasets[0].borderColor = ChartManager.SERIES_PRIMARY;
         this.instance.data.datasets[0].fill = 'start';
-        this.instance.data.datasets[0].backgroundColor = ChartManager.createAreaGradient('rgba(56, 189, 248, 0.36)', 'rgba(59, 130, 246, 0.02)');
-        this.instance.data.datasets[0].pointBackgroundColor = accentColor;
+        this.instance.data.datasets[0].backgroundColor = ChartManager.createAreaGradient('rgba(95, 168, 211, 0.30)', 'rgba(59, 126, 161, 0.02)');
+        this.instance.data.datasets[0].pointBackgroundColor = ChartManager.SERIES_ACCENT;
         this.instance.data.datasets[0].pointBorderColor = cardBg;
 
         this.newCreditsInstance.data.labels = labels;
@@ -837,9 +852,9 @@ const GeneralStats = {
         this.ageDistributionInstance.options.plugins.title.text = `Coaster Age Distribution As Of ${currentYearStr}`;
 
         this.ratingAgeCorrInstance.data.datasets[0].data = scatterData;
-        this.ratingAgeCorrInstance.data.datasets[0].backgroundColor = 'rgba(56, 189, 248, 0.78)';
-        this.ratingAgeCorrInstance.data.datasets[0].borderColor = '#bae6fd';
-        this.ratingAgeCorrInstance.data.datasets[0].pointHoverBackgroundColor = '#7dd3fc';
+        this.ratingAgeCorrInstance.data.datasets[0].backgroundColor = 'rgba(95, 168, 211, 0.78)';
+        this.ratingAgeCorrInstance.data.datasets[0].borderColor = '#c9e4f5';
+        this.ratingAgeCorrInstance.data.datasets[0].pointHoverBackgroundColor = '#8ecae6';
         this.ratingAgeCorrInstance.data.datasets[0].pointHoverBorderColor = '#ffffff';
         this.ratingAgeCorrInstance.options.plugins.title.text = `Rating vs. Age Correlation As Of ${currentYearStr}`;
 
@@ -1140,12 +1155,12 @@ const Chart = {
                 responsive: true, maintainAspectRatio: false, aspectRatio: 16 / 9,
                 plugins: {
                     legend: { display: false },
-                    title: { display: true, text: '', font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
-                    subtitle: { display: false, text: '', font: { family: "'Space Grotesk', sans-serif", size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
+                    title: { display: true, text: '', font: { family: ChartManager.FONT_FAMILY, size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
+                    subtitle: { display: false, text: '', font: { family: ChartManager.FONT_FAMILY, size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
                     tooltip: {
                         ...ChartManager.TOOLTIP_STYLE,
-                        titleFont: { family: "'Space Grotesk', sans-serif", size: 18 },
-                        bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 },
+                        titleFont: { family: ChartManager.FONT_FAMILY, size: 18 },
+                        bodyFont: { family: ChartManager.FONT_FAMILY, size: 16 },
                         callbacks: {
                             label: (context) => {
                                 const defunctTag = context.dataset._isDefunct?.[context.dataIndex] ? ' (Defunct)' : '';
@@ -1160,8 +1175,8 @@ const Chart = {
                     }
                 },
                 scales: {
-                    x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 45, minRotation: 45, color: tickColor, font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '600' } } },
-                    y: { grid: { color: borderColor }, ticks: { color: tickColor, font: { family: "'Space Grotesk', sans-serif", size: 15, weight: '500' } } }
+                    x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 45, minRotation: 45, color: tickColor, font: { family: ChartManager.FONT_FAMILY, size: 15, weight: '600' } } },
+                    y: { grid: { color: borderColor }, ticks: { color: tickColor, font: { family: ChartManager.FONT_FAMILY, size: 15, weight: '500' } } }
                 }
             }
         });
@@ -1268,7 +1283,7 @@ const Chart = {
         this.instance.options.plugins.subtitle.display = hasDefunct;
         this.instance.options.plugins.subtitle.text = hasDefunct ? 'Diagonal-striped bars indicate defunct credits' : '';
         this.instance.options.plugins.subtitle.color = tickColor;
-        this.instance.options.plugins.subtitle.font = { family: "'Space Grotesk', sans-serif", size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
+        this.instance.options.plugins.subtitle.font = { family: ChartManager.FONT_FAMILY, size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
         this.instance.options.plugins.title.color = textColor;
         this.instance.options.plugins.title.font.size = fs.title;
         this.instance.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
@@ -1280,14 +1295,14 @@ const Chart = {
             maxRotation: 45,
             minRotation: 45,
             color: tickColor,
-            font: { family: "'Space Grotesk', sans-serif", size: fs.xTicksBar, weight: '600' }
+            font: { family: ChartManager.FONT_FAMILY, size: fs.xTicksBar, weight: '600' }
         };
 
         this.instance.options.scales.y.grid.color = borderColor;
         this.instance.options.scales.y.ticks.color = tickColor;
-        this.instance.options.scales.y.ticks.font = { family: "'Space Grotesk', sans-serif", size: fs.ticks, weight: '500' };
+        this.instance.options.scales.y.ticks.font = { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' };
         if (this.mode === 'rating') {
-            this.instance.options.scales.y.title = { display: true, text: 'Rating', color: axisTitleColor, font: { family: "'Space Grotesk', sans-serif", size: fs.axisTitle, weight: 'bold' } };
+            this.instance.options.scales.y.title = { display: true, text: 'Rating', color: axisTitleColor, font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' } };
             this.instance.options.scales.y.min = 1;
             this.instance.options.scales.y.max = 10;
             this.instance.options.scales.y.reverse = false;
@@ -1295,7 +1310,7 @@ const Chart = {
                 return value;
             };
         } else {
-            this.instance.options.scales.y.title = { display: true, text: this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking', color: axisTitleColor, font: { family: "'Space Grotesk', sans-serif", size: fs.axisTitle, weight: 'bold' } };
+            this.instance.options.scales.y.title = { display: true, text: this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking', color: axisTitleColor, font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' } };
             this.instance.options.scales.y.min = 0;
             this.instance.options.scales.y.max = rankingYMax;
             this.instance.options.scales.y.reverse = true;
@@ -1333,13 +1348,13 @@ const OverTimeChart = {
                 plugins: {
                     legend: {
                         display: false, position: 'right', align: 'center',
-                        labels: { font: { family: "'Space Grotesk', sans-serif", size: 14 }, color: textColor, boxWidth: 14, boxHeight: 14, padding: 12, usePointStyle: true, pointStyle: 'circle', pointStyleWidth: 12, maxWidth: 140 }
+                        labels: { font: { family: ChartManager.FONT_FAMILY, size: 14 }, color: textColor, boxWidth: 14, boxHeight: 14, padding: 12, usePointStyle: true, pointStyle: 'circle', pointStyleWidth: 12, maxWidth: 140 }
                     },
-                    title: { display: true, text: 'Average Rating Over Time', font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
-                    subtitle: { display: false, text: '', font: { family: "'Space Grotesk', sans-serif", size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
+                    title: { display: true, text: 'Average Rating Over Time', font: { family: ChartManager.FONT_FAMILY, size: window.innerWidth <= 768 ? 22 : 26, weight: 'bold' }, color: textColor },
+                    subtitle: { display: false, text: '', font: { family: ChartManager.FONT_FAMILY, size: 15, style: 'italic', weight: '500' }, color: tickColor, padding: { bottom: 10 } },
                     tooltip: {
                         ...ChartManager.TOOLTIP_STYLE,
-                        titleFont: { family: "'Space Grotesk', sans-serif", size: 18 }, bodyFont: { family: "'Space Grotesk', sans-serif", size: 16 },
+                        titleFont: { family: ChartManager.FONT_FAMILY, size: 18 }, bodyFont: { family: ChartManager.FONT_FAMILY, size: 16 },
                         callbacks: {
                             label: (context) => {
                                 const ds    = context.dataset;
@@ -1367,10 +1382,10 @@ const OverTimeChart = {
                                 axis.ticks.sort((a, b) => a.value - b.value);
                             }
                         },
-                        title: { display: true, text: 'Rating', font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 18 : 22, weight: 'bold' }, color: axisTitleColor },
-                        ticks: { font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 15 : 18, weight: '500' }, color: tickColor }
+                        title: { display: true, text: 'Rating', font: { family: ChartManager.FONT_FAMILY, size: window.innerWidth <= 768 ? 18 : 22, weight: 'bold' }, color: axisTitleColor },
+                        ticks: { font: { family: ChartManager.FONT_FAMILY, size: window.innerWidth <= 768 ? 15 : 18, weight: '500' }, color: tickColor }
                     },
-                    x: { grid: { color: borderColor }, ticks: { font: { family: "'Space Grotesk', sans-serif", size: window.innerWidth <= 768 ? 15 : 18, weight: '600' }, color: tickColor } }
+                    x: { grid: { color: borderColor }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: window.innerWidth <= 768 ? 15 : 18, weight: '600' }, color: tickColor } }
                 }
             }
         });
@@ -1644,7 +1659,7 @@ const OverTimeChart = {
             opts.plugins.subtitle.display = hasDefunctSeries;
             opts.plugins.subtitle.text = hasDefunctSeries ? 'Dashed lines & hollow rings indicate defunct credits' : '';
             opts.plugins.subtitle.color = tickColor;
-            opts.plugins.subtitle.font = { family: "'Space Grotesk', sans-serif", size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
+            opts.plugins.subtitle.font = { family: ChartManager.FONT_FAMILY, size: Math.max(13, fs.ticks - 4), style: 'italic', weight: '500' };
 
             if (this.mode === 'rating') {
                 const allRatings = this.instance.data.datasets.flatMap(ds => ds._originalData || ds.data);
@@ -1676,15 +1691,15 @@ const OverTimeChart = {
                 values = isRide
                     ? data.map(d => d.rating !== null ? Math.round(d.rating * 100) / 100 : null)
                     : data.map(d => d.avgRating !== null ? Math.round(d.avgRating * 100) / 100 : null);
-                color = primary;
+                color = ChartManager.SERIES_PRIMARY;
                 title = isRide ? `${masterCoasters[this.selectedRideId].name} — Rating` : 'Average Rating Over Time';
             } else if (this.useWeightedRanking) {
                 values = isRide ? data.map(d => d.weightedRanking !== null ? Math.round(d.weightedRanking * 100) / 100 : null) : data.map(d => d.avgWeightedRanking !== null ? Math.round(d.avgWeightedRanking * 100) / 100 : null);
-                color = accent;
+                color = ChartManager.SERIES_ACCENT;
                 title = isRide ? `${masterCoasters[this.selectedRideId].name} — Weighted Ranking` : 'Average Weighted Ranking Over Time';
             } else {
                 values = isRide ? data.map(d => d.ranking !== null ? d.ranking : null) : data.map(d => d.avgRanking !== null ? Math.round(d.avgRanking * 10) / 10 : null);
-                color = accent;
+                color = ChartManager.SERIES_ACCENT;
                 title = isRide ? `${masterCoasters[this.selectedRideId].name} — Ranking` : 'Average Ranking Over Time';
             }
 
@@ -1693,8 +1708,8 @@ const OverTimeChart = {
                 label: this.mode === 'rating' ? (isRide ? 'Rating' : 'Average Rating') : (isRide ? (this.useWeightedRanking ? 'Weighted Ranking' : 'Ranking') : (this.useWeightedRanking ? 'Average Weighted Ranking' : 'Average Ranking')),
                 data: values,
                 borderColor: color,
-                backgroundColor: ChartManager.createAreaGradient('rgba(56, 189, 248, 0.34)', 'rgba(59, 130, 246, 0.02)'),
-                pointBackgroundColor: accent,
+                backgroundColor: ChartManager.createAreaGradient('rgba(95, 168, 211, 0.28)', 'rgba(59, 126, 161, 0.02)'),
+                pointBackgroundColor: ChartManager.SERIES_ACCENT,
                 pointBorderColor: cardBg,
                 pointBorderWidth: 2.5,
                 borderWidth: 3.5,

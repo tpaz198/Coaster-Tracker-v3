@@ -1223,7 +1223,7 @@ const ParksView = {
         };
         const regionLabel = regionNames[this.activeRegion] || '';
         ctx.fillStyle = '#0f172a';
-        ctx.font = "700 88px 'Space Grotesk', sans-serif";
+        ctx.font = "700 88px 'IBM Plex Sans', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`Parks Visited As Of ${window.currentYearStr}${regionLabel}`, finalW / 2, 118);
@@ -1243,7 +1243,7 @@ const ParksView = {
         // 4. High-contrast dark bottom summary strip
         const summaryText = `${stats.physicalParkCount} Parks Visited   •   ${stats.countryCount} Countries   •   ${stats.continentCount} Continents${stats.hasTraveling ? '   •   + Traveling' : ''}`;
         ctx.fillStyle = '#0f172a';
-        ctx.font = "700 60px 'Space Grotesk', sans-serif";
+        ctx.font = "700 60px 'IBM Plex Sans', sans-serif";
         ctx.fillText(summaryText, finalW / 2, finalH - 134);
 
         return canvas;

@@ -16,11 +16,11 @@ const EXPORT_THEME = {
     dividerColor: '#cbd5e1',
     legendText: '#0f172a',
     donutStroke: '#ffffff',
-    linePrimary: '#0284c7',
-    areaTop: 'rgba(2, 132, 199, 0.24)',
-    areaBottom: 'rgba(2, 132, 199, 0.02)',
-    scatterFill: 'rgba(14, 165, 233, 0.78)',
-    scatterBorder: '#0369a1'
+    linePrimary: '#3b7ea1',
+    areaTop: 'rgba(59, 126, 161, 0.24)',
+    areaBottom: 'rgba(59, 126, 161, 0.02)',
+    scatterFill: 'rgba(59, 126, 161, 0.78)',
+    scatterBorder: '#265873'
 };
 
 function safeExtractChartStyles(chartInstance) {
@@ -276,7 +276,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                     padding: 24,
                     usePointStyle: true,
                     pointStyle: 'circle',
-                    font: { family: "'Space Grotesk', sans-serif", size: 32, weight: '600' }
+                    font: { family: "'IBM Plex Sans', sans-serif", size: 32, weight: '600' }
                 }
             },
             horizontalBarValues: hasHorizBarValues
@@ -284,9 +284,10 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                     display: true,
                     insideColor: '#ffffff',
                     outsideColor: EXPORT_THEME.titleColor,
-                    boxFill: 'rgba(11, 14, 20, 0.78)',
-                    boxBorder: 'rgba(255, 255, 255, 0.35)',
+                    boxFill: 'rgba(11, 14, 20, 0.84)',
+                    boxBorder: 'rgba(255, 255, 255, 0.45)',
                     boxBorderWidth: 1.8,
+                    boxRadius: 10,
                     fontSize: 25,
                     offset: 12
                 }
@@ -296,14 +297,14 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 text: srcOpts.plugins?.title?.text || '',
                 color: EXPORT_THEME.titleColor,
                 padding: { top: 4, bottom: hasSubtitle ? 8 : 26 },
-                font: { family: "'Space Grotesk', sans-serif", size: 42, weight: '700' }
+                font: { family: "'IBM Plex Sans', sans-serif", size: 42, weight: '700' }
             },
             subtitle: {
                 display: hasSubtitle,
                 text: hasSubtitle ? srcOpts.plugins.subtitle.text : '',
                 color: EXPORT_THEME.subtitleColor,
                 padding: { top: 0, bottom: 20 },
-                font: { family: "'Space Grotesk', sans-serif", size: 22, style: 'italic', weight: '600' }
+                font: { family: "'IBM Plex Sans', sans-serif", size: 22, style: 'italic', weight: '600' }
             }
         }
     };
@@ -338,7 +339,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 ticks: {
                     color: isBreakdownY ? EXPORT_THEME.titleColor : EXPORT_THEME.tickColor,
                     padding: isBreakdownY ? 12 : 8,
-                    font: { family: "'Space Grotesk', sans-serif", size: tickFontSize, weight: tickFontWeight }
+                    font: { family: "'IBM Plex Sans', sans-serif", size: tickFontSize, weight: tickFontWeight }
                 }
             };
 
@@ -356,7 +357,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                     text: s.title.text || '',
                     color: EXPORT_THEME.axisTitleColor,
                     padding: { top: 10, bottom: 10 },
-                    font: { family: "'Space Grotesk', sans-serif", size: 30, weight: '700' }
+                    font: { family: "'IBM Plex Sans', sans-serif", size: 30, weight: '700' }
                 };
             }
 
@@ -394,12 +395,12 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     const legendItems = hasCustomLegend
         ? clonedData.datasets.map(ds => ({
             label: ds.label || '',
-            color: ds.borderColor || '#0284c7',
+            color: ds.borderColor || '#3b7ea1',
             isDefunct: Boolean(ds._isDefunct)
         }))
         : [];
 
-    const legendFont = "600 46px 'Space Grotesk', sans-serif";
+    const legendFont = "600 46px 'IBM Plex Sans', sans-serif";
     const legendRowHeight = 82;
     let legendLayout = null;
     let extraLegendHeight = 0;
