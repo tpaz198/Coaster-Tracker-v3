@@ -23,33 +23,6 @@ const EXPORT_THEME = {
     scatterBorder: '#265873'
 };
 
-function safeExtractChartStyles(chartInstance) {
-    if (!chartInstance) return {};
-    return {
-        titleColor: chartInstance.options.plugins?.title?.color,
-        yTitleColor: chartInstance.options.scales?.y?.title?.color,
-        yTicksColor: chartInstance.options.scales?.y?.ticks?.color,
-        yGridColor: chartInstance.options.scales?.y?.grid?.color,
-        xTicksColor: chartInstance.options.scales?.x?.ticks?.color,
-        xGridColor: chartInstance.options.scales?.x?.grid?.color,
-        xTitleColor: chartInstance.options.scales?.x?.title?.color,
-        legendColor: chartInstance.options.plugins?.legend?.labels?.color,
-        titleSize: chartInstance.options.plugins?.title?.font?.size,
-        yTitleSize: chartInstance.options.scales?.y?.title?.font?.size,
-        yTicksSize: chartInstance.options.scales?.y?.ticks?.font?.size,
-        xTicksSize: chartInstance.options.scales?.x?.ticks?.font?.size,
-        xTitleSize: chartInstance.options.scales?.x?.title?.font?.size
-    };
-}
-
-function restoreChartStyles(chartInstance, orig) {
-    if (!chartInstance || !orig) return;
-    if (chartInstance.options.plugins?.title) {
-        chartInstance.options.plugins.title.color = orig.titleColor;
-        if (chartInstance.options.plugins.title.font) chartInstance.options.plugins.title.font.size = orig.titleSize;
-    }
-}
-
 function layoutOverTimeLegendRows(ctx, items, maxWidth) {
     const dotDiameter = 32;
     const dotGap = 18;
@@ -483,7 +456,10 @@ function simpleDownload(chartInstance, filename) {
 }
 
 async function _exportChartsZip(chartsToExport, zipFilename) {
-    if (typeof JSZip === 'undefined') return;
+    if (typeof JSZip === 'undefined') {
+        alert('ZIP export requires JSZip, which is unavailable offline. Please reconnect and reload.');
+        return;
+    }
     const zip = new JSZip();
 
     for (const target of chartsToExport) {
@@ -536,5 +512,5 @@ async function downloadTopRankedChartsZip() {
     return _exportChartsZip(chartsToExport, `top-${tier}-charts-summary-${currentYearStr}.zip`);
 }
 
-Object.assign(window, { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip });
-export { safeExtractChartStyles, restoreChartStyles, renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip };
+Object.assign(window, { renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip });
+export { renderChartToOffscreenCanvas, downloadChart, simpleDownload, downloadGeneralChartsZip, downloadTopRankedChartsZip };

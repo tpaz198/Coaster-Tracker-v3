@@ -4,7 +4,12 @@ window.masterCoasters = window.masterCoasters || {};
 window.originalMasterCoasters = window.originalMasterCoasters || {};
 window.userProfile = window.userProfile || {};
 window.parksMetadata = window.parksMetadata || {};
-window.ACTUAL_CURRENT_YEAR = new Date().getFullYear().toString();
+const STORAGE_KEY = 'thomasTrackerProfile_v3_eoy2026';
+window.STORAGE_KEY = STORAGE_KEY;
+window.masterLoadSucceeded = false;
+function getActualCurrentYear() { return new Date().getFullYear().toString(); }
+window.getActualCurrentYear = getActualCurrentYear;
+window.ACTUAL_CURRENT_YEAR = getActualCurrentYear();
 window.currentYearStr = window.ACTUAL_CURRENT_YEAR;
 window.hasUnsavedChanges = false;
 window.dragHideTimeout = null;
@@ -112,12 +117,23 @@ const AppState = {
     }
 };
 
+function cleanCoasterLabel(value, field) {
+    if (!['Category', 'Type', 'category', 'type'].includes(field)) return value;
+    let cleaned = String(value || '');
+    if (cleaned.endsWith(' Coaster')) cleaned = cleaned.slice(0, -8);
+    if (cleaned === 'Hypercoaster') cleaned = 'Hyper';
+    return cleaned;
+}
+
 const Utils = {
     escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     },
     getElement(id) { return document.getElementById(id); },
     getElements(selector) { return document.querySelectorAll(selector); },
@@ -215,13 +231,14 @@ const DOM = {
             select.appendChild(option);
         });
     },
-    populateSelectByFrequency(selectId, field, placeholder = 'All') {
+    populateSelectByFrequency(selectId, field, placeholder = 'All', ratedOnly = false) {
         const select = Utils.getElement(selectId);
         if (!select) return;
         const prevValue = select.value;
         const key = COLUMN_KEY_MAP[field] || field;
         const frequency = {};
         AppState.coasters.forEach(coaster => {
+            if (ratedOnly && !(coaster.rating > 0)) return;
             const value = coaster[key];
             if (value) frequency[value] = (frequency[value] || 0) + 1;
         });
@@ -276,5 +293,5 @@ const DOM = {
     }
 };
 
-Object.assign(window, { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM });
-export { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM };
+Object.assign(window, { STORAGE_KEY, getActualCurrentYear, cleanCoasterLabel, COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM });
+export { STORAGE_KEY, getActualCurrentYear, cleanCoasterLabel, COLUMN_KEY_MAP, CANONICAL_CATEGORIES, CATEGORY_CONSOLIDATION_MAP, AppState, Utils, DOM };

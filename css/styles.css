@@ -588,6 +588,7 @@ h1 {
 .status-operating { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.42); }
 .status-sbno { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.42); }
 .status-defunct { background: rgba(244, 63, 94, 0.26); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.52); }
+.status-unknown { background: rgba(148, 163, 184, 0.20); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.42); }
 
 .hidden { display: none; }
 
@@ -1396,7 +1397,7 @@ h1 {
   #importDataBtn { grid-column: 3; grid-row: 1; flex: none; font-size: 0.86rem; padding: 0.44rem 0.72rem; justify-self: end; }
   .stats-box { grid-column: 1 / -1; grid-row: 2; }
   .tab-nav { justify-content: center; flex-wrap: wrap; }
-  .tab-btn { flex: 1 1 calc(50% - 0.4rem); justify-content: center; }
+  .tab-btn { flex: 1 1 calc(33.33% - 0.4rem); justify-content: center; }
   .coaster-grid { grid-template-columns: 1fr; }
   .controls { flex-direction: column; }
   .form-grid { grid-template-columns: 1fr; }
@@ -2103,7 +2104,6 @@ h1 {
 }
 
 @media (max-width: 768px) {
-  .tab-btn { flex: 1 1 calc(33.33% - 0.4rem); }
   .parks-map-card { padding: 0.85rem; }
   .parks-map-wrap { aspect-ratio: 16 / 10; max-height: 46vh; }
   .parks-grid { grid-template-columns: 1fr; }
@@ -2128,4 +2128,139 @@ h1 {
 .park-meta-rating .park-meta-value,
 .park-coaster-rating {
   font-variant-numeric: tabular-nums;
+}
+
+/* --- EOY Hardening Polish: Read-Only Controls, Mobile Sticky Table & Row Sync --- */
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: auto;
+  filter: saturate(0.45);
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep frozen left/right table cells visually synced on zebra striping & hover */
+.coaster-table tbody tr:nth-child(even) td[data-column="Ride"],
+.coaster-table tbody tr:nth-child(even) td[data-column="Rating"],
+.coaster-table tbody tr:nth-child(even) td[data-column="Ranking"] {
+  background: #171e2c;
+}
+.coaster-table tbody tr:hover td[data-column="Ride"],
+.coaster-table tbody tr:hover td[data-column="Rating"],
+.coaster-table tbody tr:hover td[data-column="Ranking"] {
+  background: #1c2c44;
+}
+.coaster-table tbody tr.new-credit-row:hover td[data-column="Ride"],
+.coaster-table tbody tr.new-credit-row:hover td[data-column="Rating"],
+.coaster-table tbody tr.new-credit-row:hover td[data-column="Ranking"] {
+  background: #1c423a;
+}
+.coaster-table tbody tr.defunct-row:hover td[data-column="Ride"],
+.coaster-table tbody tr.defunct-row:hover td[data-column="Rating"],
+.coaster-table tbody tr.defunct-row:hover td[data-column="Ranking"] {
+  background: #472431;
+}
+
+/* Ensure defunct visual tint takes precedence over new-credit in Park modal (matching Cards/Rankings/Table) */
+.park-coaster-row.is-defunct {
+  border-left: 3px solid rgba(251, 113, 133, 0.65);
+  background: rgba(82, 30, 44, 0.28);
+}
+
+/* Compact frozen columns on mobile so scrollable middle columns stay readable */
+@media (max-width: 768px) {
+  .coaster-table th,
+  .coaster-table td {
+    padding: 0.58rem 0.5rem;
+  }
+  .coaster-table th[data-column="Ride"],
+  .coaster-table td[data-column="Ride"] {
+    min-width: 68px;
+    max-width: 92px;
+  }
+  .coaster-table th[data-column="Rating"],
+  .coaster-table td[data-column="Rating"] {
+    min-width: 58px;
+    font-size: 0.92rem;
+  }
+  .coaster-table th[data-column="Ranking"],
+  .coaster-table td[data-column="Ranking"] {
+    min-width: 68px;
+    font-size: 0.92rem;
+  }
+}
+
+/* Non-blocking corner notice for offline map geometry */
+.parks-map-status.is-corner-notice {
+  inset: auto 12px 12px auto;
+  padding: 0.35rem 0.7rem;
+  background: rgba(11, 15, 24, 0.9);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* --- Mobile Parks Pill Grid Alignment (Zero Empty Space) --- */
+@media (max-width: 768px) {
+  .parks-map-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .parks-map-toolbar-group {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .parks-map-toolbar-group:last-child {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .parks-map-toolbar-group:last-child .parks-toggle-label {
+    width: 100%;
+  }
+  .parks-map-toolbar-group:first-child .parks-pill-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.25rem;
+  }
+  .parks-map-toolbar-group:last-child .parks-pill-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
+    gap: 0.25rem;
+  }
+  .parks-sort-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    width: 100%;
+  }
+  .parks-sort-bar .parks-toggle-label {
+    text-align: center;
+  }
+  .parks-sort-bar .parks-pill-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.25rem;
+  }
+  .parks-pill-btn {
+    width: 100%;
+    text-align: center;
+    padding: 0.46rem 0.5rem;
+    font-size: 0.84rem;
+  }
+  .parks-zoom-controls {
+    flex-shrink: 0;
+  }
 }

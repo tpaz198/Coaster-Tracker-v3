@@ -230,7 +230,7 @@ const Render = {
         const rating = coaster.rating;
         const ratingPercent = (rating / 10) * 100;
         const ratingColor = rating > 0 ? Utils.getRatingColor(rating) : '#64748b';
-        const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : 'status-defunct';
+        const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : coaster.status === 'Defunct' ? 'status-defunct' : 'status-unknown';
         
         card.innerHTML = `
             <div class="card-header">
@@ -331,7 +331,7 @@ const Render = {
                     const fullText = coaster.comments || '—';
                     const span = document.createElement('span');
                     span.className = 'comments-inner';
-                    span.textContent = (fullText.length > 75 && fullText !== '—') ? fullText.slice(0, 75) + '...' : fullText;
+                    span.textContent = fullText;
                     td.appendChild(span);
                     if (fullText !== '—') {
                         td.dataset.fullText = fullText;
@@ -347,23 +347,20 @@ const Render = {
         tbody.innerHTML = '';
         tbody.appendChild(fragment);
 
-        const tableEl = document.querySelector('.coaster-table');
-        const rankingTh = thead.querySelector('th[data-column="Ranking"]');
-        if (tableEl && rankingTh) {
-            tableEl.style.setProperty('--ranking-col-width', rankingTh.offsetWidth + 'px');
-        }
+        this.syncTableScrollWidth();
+        setTimeout(() => this.syncTableScrollWidth(), 50);
+    },
 
-        setTimeout(() => {
-            const table = document.querySelector('.coaster-table');
-            const topContent = Utils.getElement('topScrollContent');
-            const rankHeader = thead.querySelector('th[data-column="Ranking"]');
-            if (table && rankHeader) {
-                table.style.setProperty('--ranking-col-width', rankHeader.offsetWidth + 'px');
-            }
-            if (table && topContent) {
-                topContent.style.width = table.offsetWidth + 'px';
-            }
-        }, 50);
+    syncTableScrollWidth() {
+        const table = document.querySelector('.coaster-table');
+        const topContent = Utils.getElement('topScrollContent');
+        const rankHeader = document.querySelector('#tableHead th[data-column="Ranking"]');
+        if (table && rankHeader) {
+            table.style.setProperty('--ranking-col-width', rankHeader.offsetWidth + 'px');
+        }
+        if (table && topContent) {
+            topContent.style.width = table.offsetWidth + 'px';
+        }
     },
 
     _teardownRankingsDrag(list) {
@@ -458,8 +455,7 @@ const Render = {
         list.style.display = 'flex';
         noRankings.style.display = 'none';
         
-        const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-        const isCurrentYear = parseInt(currentYearStr) === latestYear;
+        const isCurrentYear = isCurrentYearEditable();
         const fragment = document.createDocumentFragment();
         
         rankedCoasters.forEach(coaster => {
@@ -532,8 +528,7 @@ const Render = {
 
 const RankingsSync = {
     async updateFromVisualOrder() {
-        const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-        if (parseInt(currentYearStr) !== latestYear) return;
+        if (!isCurrentYearEditable()) return;
         const list = Utils.getElement('rankingsList');
         const items = list.querySelectorAll('.ranking-row');
         const yearKey = `logs_${currentYearStr}`;

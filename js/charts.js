@@ -445,6 +445,7 @@ const GeneralStats = {
     pieColors: ChartManager.DONUT_PALETTE,
 
     initialize() {
+        if (typeof window.ChartJS === 'undefined') return;
         const tokens = ChartManager.getThemeTokens();
         const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
 
@@ -624,9 +625,10 @@ const GeneralStats = {
                         max: 130,
                         reverse: true,
                         afterBuildTicks: function(axis) {
-                            const currentYear = new Date().getFullYear();
-                            const baseYear = currentYear + 1;
-                            const targetYears = [1900, 1920, 1940, 1960, 1970, 1980, 1990, 2000, 2010, 2020, currentYear - 1, currentYear];
+                            const refYear = parseInt(window.currentYearStr, 10) || new Date().getFullYear();
+                            const baseYear = refYear + 1;
+                            const anchors = [1900, 1920, 1940, 1960, 1970, 1980, 1990, 2000, 2010, 2020, refYear - 1, refYear];
+                            const targetYears = [...new Set(anchors.filter(y => y <= refYear))].sort((a, b) => a - b);
                             axis.ticks = targetYears.map(year => ({ value: baseYear - year }));
                         },
                         ticks: {
@@ -636,8 +638,9 @@ const GeneralStats = {
                             font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' },
                             color: tickColor,
                             callback: function(value) {
-                                const baseYear = new Date().getFullYear() + 1;
-                                return (baseYear - value).toString();
+                                const refYear = parseInt(window.currentYearStr, 10) || new Date().getFullYear();
+                                const baseYear = refYear + 1;
+                                return String(Math.round(baseYear - value));
                             }
                         }
                     }
@@ -686,7 +689,7 @@ const GeneralStats = {
         const activeEntries = [];
         const scatterData = [];
 
-        const currentYearNum = new Date().getFullYear();
+        const currentYearNum = parseInt(currentYearStr, 10) || new Date().getFullYear();
         const baseYear = currentYearNum + 1;
 
         Object.entries(currentLogs).forEach(([id, log]) => {
@@ -806,6 +809,7 @@ const GeneralStats = {
         this.ratingAgeCorrInstance.data.datasets[0].borderColor = '#c9e4f5';
         this.ratingAgeCorrInstance.data.datasets[0].pointHoverBackgroundColor = '#8ecae6';
         this.ratingAgeCorrInstance.data.datasets[0].pointHoverBorderColor = '#ffffff';
+        this.ratingAgeCorrInstance.options.scales.x.max = Math.max(130, baseYear - 1898);
         this.ratingAgeCorrInstance.options.plugins.title.text = `Rating vs. Age Correlation As Of ${currentYearStr}`;
 
         [this.instance, this.newCreditsInstance, this.scoreDistributionInstance, this.ageDistributionInstance, this.ratingAgeCorrInstance].filter(Boolean).forEach(chart => {
@@ -872,6 +876,7 @@ const TopRankedStats = {
     _newCreditsByYear: [],
 
     initialize() {
+        if (typeof window.ChartJS === 'undefined') return;
         const tokens = ChartManager.getThemeTokens();
         const { textColor, axisTitleColor, tickColor, borderColor, fontSizes: fs } = tokens;
 
@@ -1041,7 +1046,7 @@ const TopRankedStats = {
             tokens
         );
 
-        const ageResult = ChartManager.buildAgeBins(topEntries, new Date().getFullYear(), true);
+        const ageResult = ChartManager.buildAgeBins(topEntries, parseInt(currentYearStr, 10) || new Date().getFullYear(), true);
         this.ageDistributionInstance.data.labels = ageResult.labels;
         this.ageDistributionInstance.data.datasets[0].data = ageResult.data;
         this.ageDistributionInstance.data.datasets[0].backgroundColor = ageResult.colors;
@@ -1094,6 +1099,7 @@ const Chart = {
     useWeightedRanking: false,
 
     initialize() {
+        if (typeof window.ChartJS === 'undefined') return;
         const ctx = Utils.getElement('ratingsChart').getContext('2d');
         const { textColor, tickColor, borderColor } = ChartManager.getThemeTokens();
 
@@ -1287,6 +1293,7 @@ const OverTimeChart = {
     colors: ChartManager.PALETTE,
 
     initialize() {
+        if (typeof window.ChartJS === 'undefined') return;
         const ctx = Utils.getElement('overTimeChart').getContext('2d');
         const { textColor, axisTitleColor, tickColor, borderColor } = ChartManager.getThemeTokens();
 
@@ -1633,6 +1640,13 @@ const OverTimeChart = {
             };
 
         } else {
+            if (this.selectedRideId !== null && !masterCoasters[this.selectedRideId]) {
+                this.selectedRideId = null;
+                const searchEl = Utils.getElement('otRideSearch');
+                const clearEl = Utils.getElement('otRideClear');
+                if (searchEl) searchEl.value = '';
+                if (clearEl) clearEl.style.display = 'none';
+            }
             const isRide = this.selectedRideId !== null;
             const data   = isRide ? this.getRideDataById(this.selectedRideId) : this.getYearlyAverages();
 
@@ -1709,7 +1723,7 @@ const OverTimeChart = {
         container.innerHTML = this.instance.data.datasets.map((ds, i) => {
             const color = ds.borderColor;
             const full = ds.label;
-            const short = full.length > 15 ? full.slice(0, 15) + '...' : full;
+            const short = full.length > 24 ? full.slice(0, 24) + '...' : full;
             const isDefunct = Boolean(ds._isDefunct);
             const swatchClass = isDefunct ? 'ot-legend-swatch is-defunct' : 'ot-legend-swatch';
             const swatchStyle = isDefunct
@@ -1859,15 +1873,19 @@ const OverTimeChart = {
         }
     }
 
-    let prev = window.innerWidth <= BP;
+    const getBucket = (w) => (w <= BP ? 'mobile' : (w >= 1600 ? 'wide' : 'desktop'));
+    let prevBucket = getBucket(window.innerWidth);
     window.addEventListener('resize', () => {
-        const cur = window.innerWidth <= BP;
-        if (cur !== prev) {
-            prev = cur;
+        const curBucket = getBucket(window.innerWidth);
+        if (curBucket !== prevBucket) {
+            prevBucket = curBucket;
             apply();
             ChartManager.updateAll();
         }
-        Stats.autoFitStatBoxes();
+        if (typeof Render !== 'undefined' && typeof Render.syncTableScrollWidth === 'function') {
+            Render.syncTableScrollWidth();
+        }
+        if (typeof Stats !== 'undefined') Stats.autoFitStatBoxes();
     });
     window._syncChartAspect = apply;
 })();

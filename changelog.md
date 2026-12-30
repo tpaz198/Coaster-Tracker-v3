@@ -1,5 +1,22 @@
 # Changelog
 
+## Version 3.2.0 (Current) - 2026-12-30
+
+### Typography, Charting & Visual Polish
+- **IBM Plex Sans Rollout:** Replaced `Space Grotesk` across the app and offscreen export canvases with `IBM Plex Sans` (centralized via `--font-sans` in `css/tokens.css`, with `tabular-nums` alignment and `font-weight: 800` clamped to `700`).
+- **Okabe-Ito Chart Palette:** Updated categorical breakdown, year-over-year, status, and export theme colors to an Okabe-Ito / *Nature*-inspired palette while keeping rating-driven colors on `Utils.getRatingColor()`.
+- **Credit Score Distribution & Ranking Colors:** Added a `0.25`-bin floor-binned **Credit Score Distribution** chart to **Stats → General** (included in the General `.zip` export) and updated **Specific → Comparison → Ranking** bars to use rating-associated colors.
+- **Outside Breakdown Labels & Mobile Parks Pills:** Restored direct outside-right breakdown value labels (with added X-axis grace and export right padding) and switched mobile **Parks** View/Sort pill groups to balanced `2×2` CSS grids.
+
+### EOY 2026 Hardening & 2027 Rollover Readiness
+- **Strict Historical Read-Only Locks:** Added `isCurrentYearEditable()` to lock historical years against adding, editing, deleting, dragging rankings, and editing Park **Last Visit** metadata—so `2026` automatically becomes read-only once `2027` rolls over.
+- **Offline & Import Resilience:** Added `LocalStore` fallback, `masterLoadSucceeded` orphan-purge guards, `sw.js` JSON precaching (`coaster-tracker-v3-eoy-v8`), full-replace schema-validated JSON imports, and dynamic `window.getActualCurrentYear()` rollover lookups.
+- **Editing, Sorting & Parks Stability:** Preserved non-`0.25` ratings and dynamic year/last-ride options in the Edit modal, trimmed IDs before duplicate checks, anchored **Age Distribution** and **Rating vs. Age Correlation** to the selected year, sorted `Last Ride` chronologically (`Pre 2010` at `2009.5`) with blank `Opening Year` values last, and hardened Parks map zoom/pan against scroll hijacking and stale async renders.
+
+### Data Hygiene & Verification
+- **Master Metadata Updates:** Fixed spelling/whitespace issues (`Millennium Force`, `Wonder Mountain's Guardian`, `Black Mamba`, `Avalanche (Reptilian)`, `Volare`, `Family Coaster`), set **Kumba** to `Defunct`, kept **Vampire** as `Operating` for 2026, and relocated **Barrels O' Fun (Rajun Cajun)** to `Six Flags Great Adventure`.
+- **In-Browser Test Suite:** Added `browser_tests.html` (26 automated checks covering read-only locks, 2027 rollover simulation, non-`0.25` rating edits, import validation, sorting, chart/map export ink & dimensions, and Desktop/Mobile viewport stability).
+
 ## Version 3.1.0 (Current) - 2026-12-06
 
 ### Continent Filtering & Table Integration

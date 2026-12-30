@@ -68,6 +68,8 @@ const ParksView = {
     _zoomBehavior: null,
     _projection: null,
     _currentTransform: null,
+    _usingWorldProjection: false,
+    _renderSeq: 0,
     _parksCache: [],
     _mappableParks: [],
     _activeModalPark: null,
@@ -148,9 +150,15 @@ const ParksView = {
         // Delegated interactions inside Park Detail modal (Last Visit edit + Coaster click-through)
         const modalContent = Utils.getElement('parkDetailContent');
         if (modalContent) {
+            modalContent.addEventListener('keydown', (e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#parkLastVisitCard.park-dna-editable')) {
+                    e.preventDefault();
+                    e.target.closest('#parkLastVisitCard.park-dna-editable').click();
+                }
+            });
             modalContent.addEventListener('click', async (e) => {
-                // 1. Toggle Last Visit inline editor
-                if (e.target.closest('#parkLastVisitCard')) {
+                // 1. Toggle Last Visit inline editor (editable current year only)
+                if (e.target.closest('#parkLastVisitCard.park-dna-editable')) {
                     const editor = Utils.getElement('parkLastVisitEditor');
                     if (editor) {
                         const isHidden = editor.style.display === 'none' || !editor.style.display;
@@ -272,6 +280,7 @@ const ParksView = {
     },
 
     async updateParkLastVisit(parkName, newYear, includeDefunct = false) {
+        if (typeof window.isCurrentYearEditable === 'function' && !window.isCurrentYearEditable()) return;
         if (!parkName || !newYear) return;
         const parks = this._parksCache.length ? this._parksCache : this.getParkSummaries();
         const park = parks.find(p => p.name === parkName);
@@ -743,8 +752,10 @@ const ParksView = {
             return;
         }
 
+        const renderSeq = ++this._renderSeq;
         const d3 = window.d3;
         const svg = d3.select(svgEl);
+        svg.interrupt();
         svg.attr('viewBox', `0 0 ${MAP_W} ${MAP_H}`)
            .attr('preserveAspectRatio', 'xMidYMid meet');
 
@@ -756,6 +767,11 @@ const ParksView = {
             p.meta.lng > 38 || p.meta.lng < -135 || p.meta.lat < 18
         );
 
+        if (hasParkOutsideNaEu !== this._usingWorldProjection) {
+            this._usingWorldProjection = hasParkOutsideNaEu;
+            this._currentTransform = null;
+        }
+
         const projection = hasParkOutsideNaEu
             ? d3.geoEqualEarth().fitExtent([[22, 16], [MAP_W - 22, MAP_H - 16]], { type: 'Sphere' })
             : d3.geoEqualEarth().rotate([45, 0]).fitExtent([[24, 18], [MAP_W - 24, MAP_H - 18]], NA_EU_BOUNDS);
@@ -764,12 +780,24 @@ const ParksView = {
         const path = d3.geoPath(projection);
 
         if (!this.worldTopo && statusEl) {
+            statusEl.classList.remove('is-corner-notice');
             statusEl.textContent = 'Loading Equal Earth map...';
-            statusEl.style.display = 'block';
+            statusEl.style.display = 'flex';
         }
         const topo = await this.loadWorldTopology();
-        if (statusEl) statusEl.style.display = 'none';
+        if (renderSeq !== this._renderSeq) return;
+        if (statusEl) {
+            if (!topo) {
+                statusEl.classList.add('is-corner-notice');
+                statusEl.textContent = 'Map borders unavailable offline — showing park pins';
+                statusEl.style.display = 'block';
+            } else {
+                statusEl.classList.remove('is-corner-notice');
+                statusEl.style.display = 'none';
+            }
+        }
 
+        svg.on('.zoom', null);
         svg.selectAll('*').remove();
 
         // SVG Defs: Monochrome ocean gradient
@@ -899,6 +927,7 @@ const ParksView = {
                 grp.select('.park-pin-halo')
                     .attr('r', this.getPinRadius(d.credits, k) * 1.48)
                     .attr('fill-opacity', 0.22);
+                pinsLayer.selectAll('g.park-pin').sort((a, b) => b.credits - a.credits);
                 if (tooltip) tooltip.style.display = 'none';
             })
             .on('click', (event, d) => {
@@ -922,13 +951,34 @@ const ParksView = {
                 }
             });
 
-        // 5. Attach Deep D3 Zoom & Pan (up to 60x for ultra-dense corridors!)
+        // 5. Attach D3 Zoom & Pan locked to SVG viewBox coordinates (prevents scroll-hijack & void zoom)
+        const isValidTransform = (t) => (
+            t &&
+            Number.isFinite(t.k) &&
+            Number.isFinite(t.x) &&
+            Number.isFinite(t.y) &&
+            t.k >= 1 &&
+            t.k <= 18
+        );
+
         const zoom = d3.zoom()
-            .scaleExtent([1, 60])
+            .extent([[0, 0], [MAP_W, MAP_H]])
+            .scaleExtent([1, 18])
             .translateExtent([[0, 0], [MAP_W, MAP_H]])
+            .filter((event) => {
+                // Allow Ctrl/Cmd+wheel zoom, but never hijack normal vertical page scrolling
+                if (event.type === 'wheel') return Boolean(event.ctrlKey || event.metaKey);
+                // On touchscreens, let single-finger swipes scroll the page when unzoomed; 2-finger pinch always zooms
+                if (event.type === 'touchstart' && event.touches && event.touches.length === 1) {
+                    const curK = this._currentTransform ? this._currentTransform.k : 1;
+                    return curK > 1.02;
+                }
+                return !event.button;
+            })
             .on('zoom', (event) => {
                 this.hideClusterPopover();
-                const t = event.transform;
+                const rawT = event.transform;
+                const t = isValidTransform(rawT) ? rawT : d3.zoomIdentity;
                 this._currentTransform = t;
                 mapLayer.attr('transform', t);
                 const k = t.k;
@@ -949,10 +999,15 @@ const ParksView = {
         this._zoomBehavior = zoom;
         svg.call(zoom);
 
-        if (this._currentTransform) {
+        if (isValidTransform(this._currentTransform)) {
             svg.call(zoom.transform, this._currentTransform);
-        } else if (this.activeRegion !== 'all') {
-            this.zoomToRegion(this.activeRegion, false);
+        } else {
+            this._currentTransform = null;
+            if (this.activeRegion !== 'all') {
+                this.zoomToRegion(this.activeRegion, false);
+            } else {
+                svg.call(zoom.transform, d3.zoomIdentity);
+            }
         }
     },
 
@@ -1013,14 +1068,17 @@ const ParksView = {
             const dy = Math.max(1, y1 - y0);
             const cx = (x0 + x1) / 2;
             const cy = (y0 + y1) / 2;
-            const scale = Math.min(40, 0.88 / Math.max(dx / MAP_W, dy / MAP_H));
+            const scale = Math.max(1, Math.min(18, 0.88 / Math.max(dx / MAP_W, dy / MAP_H)));
             const tx = MAP_W / 2 - scale * cx;
             const ty = MAP_H / 2 - scale * cy;
-            targetTransform = d3.zoomIdentity.translate(tx, ty).scale(scale);
+            if (Number.isFinite(scale) && Number.isFinite(tx) && Number.isFinite(ty)) {
+                targetTransform = d3.zoomIdentity.translate(tx, ty).scale(scale);
+            }
         }
 
+        svg.interrupt();
         if (animate) {
-            svg.transition().duration(480).call(this._zoomBehavior.transform, targetTransform);
+            svg.transition().duration(420).call(this._zoomBehavior.transform, targetTransform);
         } else {
             svg.call(this._zoomBehavior.transform, targetTransform);
         }
@@ -1030,7 +1088,7 @@ const ParksView = {
         const svgEl = Utils.getElement('parksMapSvg');
         if (!svgEl || !this._zoomBehavior || typeof window.d3 === 'undefined') return;
         const d3 = window.d3;
-        d3.select(svgEl).transition().duration(260).call(this._zoomBehavior.scaleBy, factor);
+        d3.select(svgEl).interrupt().transition().duration(260).call(this._zoomBehavior.scaleBy, factor);
     },
 
     buildLastVisitOptionsHtml(currentVal) {
@@ -1097,8 +1155,8 @@ const ParksView = {
         const coasterRowsHtml = park.coasters.map(coaster => {
             const r = coaster.rating || 0;
             const rColor = r > 0 ? Utils.getRatingColor(r) : '#94a3b8';
-            const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : 'status-defunct';
-            const rowStateClass = coaster.newCredit ? ' is-new-credit' : (coaster.status === 'Defunct' ? ' is-defunct' : '');
+            const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : coaster.status === 'Defunct' ? 'status-defunct' : 'status-unknown';
+            const rowStateClass = coaster.status === 'Defunct' ? ' is-defunct' : (coaster.newCredit ? ' is-new-credit' : '');
             const subParts = [
                 coaster.manufacturer,
                 coaster.openingYear,
@@ -1132,11 +1190,17 @@ const ParksView = {
                     <span class="park-dna-label">Operating / Defunct</span>
                     <span class="park-dna-value park-dna-split">${splitParts.join('<span class="split-dot">•</span>')}</span>
                 </div>
+                ${(typeof window.isCurrentYearEditable !== 'function' || window.isCurrentYearEditable()) ? `
                 <div class="park-dna-card park-dna-editable" id="parkLastVisitCard" role="button" tabindex="0" title="Click to update Last Visit & propagate to rides">
                     <span class="park-dna-label">Last Visit <span class="park-edit-icon">✎</span></span>
                     <span class="park-dna-value" id="parkLastVisitValue">${Utils.escapeHtml(park.lastVisit)}</span>
-                </div>
+                </div>` : `
+                <div class="park-dna-card" id="parkLastVisitCard" title="Historical year (read-only)">
+                    <span class="park-dna-label">Last Visit</span>
+                    <span class="park-dna-value" id="parkLastVisitValue">${Utils.escapeHtml(park.lastVisit)}</span>
+                </div>`}
             </div>
+            ${(typeof window.isCurrentYearEditable !== 'function' || window.isCurrentYearEditable()) ? `
             <div class="park-last-visit-editor" id="parkLastVisitEditor" style="display: none;">
                 <div class="park-lv-row">
                     <label for="parkLastVisitSelect" class="park-lv-title">Update Last Visit Year (propagates to ${hasNonDefunct ? 'active ' : ''}rides):</label>
@@ -1147,7 +1211,7 @@ const ParksView = {
                     <button type="button" class="btn btn-secondary park-lv-btn" id="cancelParkLastVisitBtn">Cancel</button>
                 </div>
                 ${defunctToggleHtml}
-            </div>
+            </div>` : ''}
             <div class="park-coasters-header">
                 <h3>Coasters Ridden (${park.credits})</h3>
                 <span class="park-coasters-hint">Click any coaster for details</span>
@@ -1216,7 +1280,7 @@ const ParksView = {
 
         // 2. High-contrast dark title header
         const regionNames = {
-            all: ' — North America & Europe',
+            all: this._usingWorldProjection ? ' — World' : ' — North America & Europe',
             na: ' — North America',
             neus: ' — Northeast US',
             eu: ' — Europe'

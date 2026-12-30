@@ -1,4 +1,4 @@
-import { COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
+import { STORAGE_KEY, getActualCurrentYear, COLUMN_KEY_MAP, AppState, Utils, DOM } from './state.js';
 import { GeneralStats, TopRankedStats, Chart, OverTimeChart } from './charts.js';
 
 // js/main.js — Application Entry Point & Event Listeners
@@ -107,21 +107,38 @@ const Spreadsheet = window.Spreadsheet = {
         const data = AppState.filtered || AppState.coasters;
         if (!AppState.sort.length) return data;
         const numericCols = new Set(['Rating', 'Ranking', 'Weighted Ranking', 'Opening Year']);
-        const emptyLastCols = new Set(['Ranking', 'Weighted Ranking', 'Rating']);
+        const emptyLastCols = new Set(['Ranking', 'Weighted Ranking', 'Rating', 'Opening Year']);
+        const parseLastRideYear = (val) => {
+            const s = String(val || '').trim();
+            if (!s) return null;
+            if (/pre\s*2010|before\s*2010/i.test(s)) return 2009.5;
+            const n = parseInt(s, 10);
+            return isNaN(n) ? null : n;
+        };
         const reversed = [...AppState.sort].reverse();
-        
+
         return [...data].sort((a, b) => {
             for (const { column, direction } of reversed) {
                 const key = COLUMN_KEY_MAP[column] || column;
                 let aVal = a[key];
                 let bVal = b[key];
-                
-                if (numericCols.has(column)) {
+
+                if (column === 'Last Ride') {
+                    const aNum = parseLastRideYear(aVal);
+                    const bNum = parseLastRideYear(bVal);
+                    if (aNum === null || bNum === null) {
+                        if (aNum === null && bNum !== null) return 1;
+                        if (aNum !== null && bNum === null) return -1;
+                        continue;
+                    }
+                    if (aNum < bNum) return direction === 'asc' ? -1 : 1;
+                    if (aNum > bNum) return direction === 'asc' ? 1 : -1;
+                } else if (numericCols.has(column)) {
                     const aNum = parseFloat(aVal);
                     const bNum = parseFloat(bVal);
                     const aEmpty = aVal === null || aVal === '' || isNaN(aNum) || aNum <= 0;
                     const bEmpty = bVal === null || bVal === '' || isNaN(bNum) || bNum <= 0;
-                    
+
                     if (emptyLastCols.has(column) && (aEmpty || bEmpty)) {
                         if (aEmpty && !bEmpty) return 1;
                         if (!aEmpty && bEmpty) return -1;
@@ -225,56 +242,64 @@ function setupEventListeners() {
         reader.onload = async function(evt) {
             try {
                 const importedData = JSON.parse(evt.target.result);
-                
-                // Deep Schema Validation: Prevent accidental DB wipe if wrong JSON is selected
+
+                // Strict Schema Validation: prevent accidental DB wipe or malformed log corruption
                 if (!importedData || typeof importedData !== 'object' || Array.isArray(importedData)) {
                     throw new Error("Imported data is not a valid object.");
                 }
-                
-                const hasLogKeys = Object.keys(importedData).some(key => key.startsWith('logs_'));
-                const isCompletelyEmpty = Object.keys(importedData).length === 0;
-                
-                if (!hasLogKeys && !isCompletelyEmpty) {
-                    throw new Error("Missing 'logs_' signature. This does not appear to be a Coaster Tracker profile.");
-                }
 
-                // Prevent empty imports from wiping the database (Fixes Test 6)
-                if (isCompletelyEmpty) {
+                const keys = Object.keys(importedData);
+                if (keys.length === 0) {
                     console.warn("Imported profile is empty. Bypassing import to preserve baseline.");
-                    return; 
+                    return;
                 }
 
-                // Deep merge importedData into existing userProfile (Fixes Test 1)
-                for (const key in importedData) {
-                    if (typeof importedData[key] === 'object' && importedData[key] !== null && !Array.isArray(importedData[key])) {
-                        userProfile[key] = { ...(userProfile[key] || {}), ...importedData[key] };
-                    } else {
-                        userProfile[key] = importedData[key];
+                const logKeys = keys.filter(k => /^logs_\d{4}$/.test(k));
+                if (logKeys.length === 0) {
+                    throw new Error("Missing valid 'logs_YYYY' entries. This does not appear to be a Coaster Tracker profile.");
+                }
+
+                for (const lk of logKeys) {
+                    const v = importedData[lk];
+                    if (!v || typeof v !== 'object' || Array.isArray(v)) {
+                        throw new Error(`Invalid log map for ${lk}.`);
                     }
                 }
-                
-                // FIX GHOST DATA: Reset masterCoasters to the pristine baseline before merging
-                window.masterCoasters = JSON.parse(JSON.stringify(originalMasterCoasters));
+                if (importedData.customCoasters !== undefined && (!importedData.customCoasters || typeof importedData.customCoasters !== 'object' || Array.isArray(importedData.customCoasters))) {
+                    throw new Error("Invalid customCoasters dictionary.");
+                }
+                if (importedData.customParks !== undefined && (!importedData.customParks || typeof importedData.customParks !== 'object' || Array.isArray(importedData.customParks))) {
+                    throw new Error("Invalid customParks dictionary.");
+                }
 
-                // MERGE IMPORTED CUSTOM COASTERS
+                // Clean full replacement (prevents ghost customCoasters & allows true backup rollbacks)
+                window.userProfile = JSON.parse(JSON.stringify(importedData));
+
+                // Reset masterCoasters to pristine baseline before merging imported customCoasters
+                window.masterCoasters = JSON.parse(JSON.stringify(originalMasterCoasters));
                 if (userProfile.customCoasters) {
                     Object.assign(masterCoasters, userProfile.customCoasters);
                 }
-                
-                // Fast-forward imported historical data to the current year if needed
-                await migrateProfileToCurrentYear();
-    await sanitizeProfileData();
-                await saveProfileToLocal(); 
-                
-                // Sync the UI Year Selector to prevent visual desync
-                    const yearSelect = Utils.getElement('yearSelect');
-                    if (yearSelect && [...yearSelect.options].some(opt => opt.value === ACTUAL_CURRENT_YEAR)) {
-                        yearSelect.value = ACTUAL_CURRENT_YEAR;
-                    }
 
-                    setUnsavedChanges(false);
-                    refreshDataForYear(ACTUAL_CURRENT_YEAR);
-                } catch (err) {
+                const didMigrate = await migrateProfileToCurrentYear();
+                await sanitizeProfileData();
+                await saveProfileToLocal();
+
+                const targetYear = getLatestActiveYearStr();
+                const yearSelect = Utils.getElement('yearSelect');
+                if (yearSelect) {
+                    if (![...yearSelect.options].some(opt => opt.value === targetYear)) {
+                        const opt = document.createElement('option');
+                        opt.value = targetYear;
+                        opt.textContent = targetYear;
+                        yearSelect.prepend(opt);
+                    }
+                    yearSelect.value = targetYear;
+                }
+
+                setUnsavedChanges(Boolean(didMigrate));
+                refreshDataForYear(targetYear);
+            } catch (err) {
                 console.error("Import Error:", err);
                 alert("Invalid Profile JSON: " + err.message);
             }
@@ -344,14 +369,24 @@ function setupEventListeners() {
         function showMatches(query) {
             const q = query.trim().toLowerCase();
             if (!q) { dropdown.style.display = 'none'; return; }
-            const hits = [];
-            Object.keys(masterCoasters).forEach(id => {
-                const ride = masterCoasters[id];
-                if (ride.name.toLowerCase().includes(q) || ride.park.toLowerCase().includes(q)) {
-                    hits.push({ ride, id });
-                    if (hits.length >= 14) return;
+            const loggedIds = new Set();
+            Object.keys(userProfile || {}).forEach(k => {
+                if (/^logs_\d{4}$/.test(k) && userProfile[k]) {
+                    Object.keys(userProfile[k]).forEach(id => loggedIds.add(id));
                 }
             });
+            const hits = [];
+            for (const id of Object.keys(masterCoasters)) {
+                if (loggedIds.size > 0 && !loggedIds.has(id)) continue;
+                const ride = masterCoasters[id];
+                if (!ride) continue;
+                const nameStr = String(ride.name || '').toLowerCase();
+                const parkStr = String(ride.park || '').toLowerCase();
+                if (nameStr.includes(q) || parkStr.includes(q)) {
+                    hits.push({ ride, id });
+                    if (hits.length >= 14) break;
+                }
+            }
             if (hits.length === 0) dropdown.innerHTML = '<div class="ot-dropdown-none">No rides found</div>';
             else {
                 dropdown.innerHTML = hits.map(({ ride, id }) => `<div class="ot-dropdown-item" data-idx="${id}">${Utils.escapeHtml(ride.name)}<span class="ride-park">${Utils.escapeHtml(ride.park)}</span></div>`).join('');
@@ -375,17 +410,35 @@ function setupEventListeners() {
     Utils.getElement('downloadOverTimeChart')?.addEventListener('click', () => { downloadChart(OverTimeChart.instance, true); });
     Utils.getElement('editCoasterBtn').addEventListener('click', () => Modals.editCoasterDetails());
     
-    // Updated Delete Handler
+    // Updated Delete Handler (read-only guarded + orphan customCoasters cleanup)
     Utils.getElement('deleteCoasterBtn').addEventListener('click', async () => {
+        if (!isCurrentYearEditable()) {
+            alert(`Historical year (${currentYearStr}) is read-only.`);
+            return;
+        }
         const coaster = AppState.editing;
         if (!coaster) return;
         if (!confirm(`Are you sure you want to delete "${coaster.name}"?`)) return;
-        
+
         const yearKey = `logs_${currentYearStr}`;
-        if(userProfile[yearKey]) {
+        if (userProfile[yearKey]) {
             delete userProfile[yearKey][coaster.id];
             normalizeRankings(yearKey);
-            await saveProfileToLocal(); // Save deletion to browser storage
+
+            // Clean up customCoasters metadata if ride is no longer logged in any year
+            const stillReferenced = Object.keys(userProfile)
+                .filter(k => /^logs_\d{4}$/.test(k))
+                .some(k => userProfile[k] && userProfile[k][coaster.id]);
+            if (!stillReferenced && userProfile.customCoasters && userProfile.customCoasters[coaster.id]) {
+                delete userProfile.customCoasters[coaster.id];
+                if (!originalMasterCoasters[coaster.id]) {
+                    delete masterCoasters[coaster.id];
+                } else {
+                    masterCoasters[coaster.id] = JSON.parse(JSON.stringify(originalMasterCoasters[coaster.id]));
+                }
+            }
+
+            await saveProfileToLocal();
         }
         Modals.closeDetail();
         refreshDataForYear(currentYearStr);
@@ -403,8 +456,16 @@ function setupEventListeners() {
     Utils.getElement('cancelAddBtn').addEventListener('click', () => Modals.closeAddCoaster());
     Utils.getElement('coasterForm').addEventListener('submit', (e) => Forms.handleSubmit(e));
     Utils.getElement('tableRefreshBtn').addEventListener('click', () => {
-        AppState.sort = []; const defaults = { 'Ride': true, 'Park': true, 'Continent': true, 'Manufacturer': true, 'Category': true, 'Type': true, 'Opening Year': true, 'Last Ride': true, 'Status': true, 'New Credit': true, 'Weighted Ranking': false, 'Comments': false, 'Rating': true, 'Ranking': true };
-        Object.keys(defaults).forEach(col => { AppState.columns[col] = defaults[col]; }); document.querySelectorAll('#columnToggles .column-toggle').forEach(btn => { const col = btn.dataset.column; if (col) btn.classList.toggle('inactive', !AppState.columns[col]); }); Render.spreadsheet();
+        AppState.sort = [];
+        const defaults = { 'Ride': true, 'Park': true, 'Continent': true, 'Manufacturer': true, 'Category': true, 'Type': true, 'Opening Year': true, 'Last Ride': true, 'Status': true, 'New Credit': true, 'Weighted Ranking': false, 'Comments': false, 'Rating': true, 'Ranking': true };
+        Object.keys(defaults).forEach(col => { AppState.columns[col] = defaults[col]; });
+        document.querySelectorAll('#columnToggles .column-toggle').forEach(btn => { const col = btn.dataset.column; if (col) btn.classList.toggle('inactive', !AppState.columns[col]); });
+        const tc = Utils.getElement('tableFilterContinent');
+        const fc = Utils.getElement('filterContinent');
+        if (tc) tc.value = '';
+        if (fc) fc.value = '';
+        Filters.apply();
+        Render.spreadsheet();
     });
     Utils.getElement('comments').addEventListener('input', () => Forms.updateCharCount());
 
@@ -486,57 +547,83 @@ function setupEventListeners() {
 
 async function init() {
     document.getElementById('importDataBtn').disabled = true;
-    
-    // 1. Fetch the master coaster list
+
+    if (typeof localforage !== 'undefined') {
+        localforage.config({
+            name: 'CoasterTracker',
+            storeName: 'profiles'
+        });
+    }
+
+    // 1. Fetch the master coaster list (clean URL so SW offline cache matches; IndexedDB backup fallback)
     try {
-        window.masterCoasters = await fetchWithRetry('./master_coasters.json?v=' + Date.now());
-        window.originalMasterCoasters = JSON.parse(JSON.stringify(masterCoasters)); // Deep clone pure master data
+        const fetchedMaster = await fetchWithRetry('./master_coasters.json');
+        if (fetchedMaster && typeof fetchedMaster === 'object' && Object.keys(fetchedMaster).length > 0) {
+            window.masterCoasters = fetchedMaster;
+            window.masterLoadSucceeded = true;
+            await LocalStore.setItem('masterCoastersBackup_v3', fetchedMaster);
+        } else {
+            throw new Error('Empty master_coasters.json payload');
+        }
+    } catch (e) {
+        console.error("Failed to fetch master_coasters.json, attempting offline backup...", e);
+        const cachedMaster = await LocalStore.getItem('masterCoastersBackup_v3');
+        if (cachedMaster && typeof cachedMaster === 'object' && Object.keys(cachedMaster).length > 0) {
+            window.masterCoasters = cachedMaster;
+            window.masterLoadSucceeded = true;
+            console.log("Loaded masterCoasters from offline backup.");
+        } else {
+            window.masterLoadSucceeded = false;
+            window.masterCoasters = {};
+            console.warn("Master coaster data unavailable offline; profile sanitization disabled to protect local data.");
+        }
+    }
+
+    window.originalMasterCoasters = JSON.parse(JSON.stringify(masterCoasters));
+    if (window.masterLoadSucceeded) {
         document.getElementById('importDataBtn').disabled = false;
-    } catch(e) {
-        console.error("Failed to load master_coasters.json", e);
     }
 
-// 2. Load personal profile data (IndexedDB first, fallback to localStorage migration, then fetch)
-        try {
-        window.parksMetadata = await fetchWithRetry('./parks_metadata.json?v=' + Date.now());
-    } catch(e) {
-        console.warn("Failed to load parks_metadata.json, falling back to dynamic park names.", e);
-        window.parksMetadata = {};
+    // 2. Load parks metadata (with offline backup fallback)
+    try {
+        const fetchedParks = await fetchWithRetry('./parks_metadata.json');
+        if (fetchedParks && typeof fetchedParks === 'object') {
+            window.parksMetadata = fetchedParks;
+            await LocalStore.setItem('parksMetadataBackup_v3', fetchedParks);
+        }
+    } catch (e) {
+        const cachedParks = await LocalStore.getItem('parksMetadataBackup_v3');
+        window.parksMetadata = (cachedParks && typeof cachedParks === 'object') ? cachedParks : {};
+        console.warn("Using cached/fallback parks_metadata.json", e);
     }
 
-    localforage.config({
-        name: 'CoasterTracker',
-        storeName: 'profiles'
-    });
-
+    // 3. Load personal profile data (LocalStore IndexedDB first, fallback to localStorage migration, then fetch)
     let localProfile = null;
     try {
-        localProfile = await localforage.getItem('thomasTrackerProfile_v3_eoy2026');
-        
-    // Migration path from localStorage to IndexedDB
-        if (!localProfile) {
-            const legacyProfile = localStorage.getItem('thomasTrackerProfile_v3_eoy2026');
+        localProfile = await LocalStore.getItem(STORAGE_KEY);
+        if (!localProfile && typeof localforage !== 'undefined') {
+            const legacyProfile = localStorage.getItem(STORAGE_KEY);
             if (legacyProfile) {
                 localProfile = JSON.parse(legacyProfile);
-                await localforage.setItem('thomasTrackerProfile_v3_eoy2026', localProfile);
-                localStorage.removeItem('thomasTrackerProfile_v3_eoy2026'); // Remove legacy data
+                await LocalStore.setItem(STORAGE_KEY, localProfile);
+                localStorage.removeItem(STORAGE_KEY);
                 console.log("Profile migrated from localStorage to IndexedDB!");
             }
         }
     } catch (err) {
-        console.error("IndexedDB error", err);
+        console.error("Storage load error", err);
     }
 
     if (localProfile) {
         window.userProfile = localProfile;
-        console.log("Profile loaded from IndexedDB!");
+        console.log("Profile loaded from local storage!");
     } else {
         try {
-            window.userProfile = await fetchWithRetry('./thomas_tracker_profile.json?v=' + Date.now());
-            console.log("Profile automatically loaded from GitHub!");
-            await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
-        } catch(e) {
-            console.log("No profile found locally or on GitHub, starting fresh.");
+            window.userProfile = await fetchWithRetry('./thomas_tracker_profile.json');
+            console.log("Profile automatically loaded from host!");
+            await LocalStore.setItem(STORAGE_KEY, userProfile);
+        } catch (e) {
+            console.log("No profile found locally or on host, starting fresh.");
             window.userProfile = {};
         }
     }
@@ -546,21 +633,24 @@ async function init() {
         Object.assign(masterCoasters, userProfile.customCoasters);
     }
 
-    // EXECUTE NEW YEAR MIGRATION (IF APPLICABLE)
+    // EXECUTE NEW YEAR MIGRATION & SANITIZATION (IF MASTER DATA LOADED)
     await migrateProfileToCurrentYear();
     await sanitizeProfileData();
 
     // 3. Setup Dropdowns
-    const currentYear = new Date().getFullYear();
-    
-    // Dynamically build the Year selector based on current calendar year
+    const currentYear = parseInt(typeof window.getActualCurrentYear === 'function' ? window.getActualCurrentYear() : getActualCurrentYear(), 10);
+    const latestActiveYear = parseInt(getLatestActiveYearStr(), 10);
+    const maxDropdownYear = Math.max(currentYear, latestActiveYear);
+    window.currentYearStr = String(latestActiveYear);
+
+    // Dynamically build the Year selector (handles 2027+ rollovers automatically)
     const yearSelect = Utils.getElement('yearSelect');
     yearSelect.innerHTML = '';
-    for (let y = currentYear; y >= 2021; y--) {
+    for (let y = maxDropdownYear; y >= 2021; y--) {
         const option = document.createElement('option');
         option.value = y.toString();
         option.textContent = y.toString();
-        if (y.toString() === ACTUAL_CURRENT_YEAR) option.selected = true;
+        if (y === latestActiveYear) option.selected = true;
         yearSelect.appendChild(option);
     }
     

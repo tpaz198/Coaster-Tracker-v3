@@ -3,6 +3,34 @@ import { GeneralStats, Chart, OverTimeChart } from './charts.js';
 
 // js/modals.js — Modals, Form Submission & Lazy Tab Navigation
 
+function clearDynamicOptions(selectId) {
+    const sel = Utils.getElement(selectId);
+    if (!sel) return;
+    sel.querySelectorAll('option[data-dynamic="true"]').forEach(o => o.remove());
+}
+
+function setSelectWithDynamicOption(selectId, rawVal, numericSort = false) {
+    const sel = Utils.getElement(selectId);
+    if (!sel) return;
+    clearDynamicOptions(selectId);
+    const val = rawVal || '';
+    if (val && ![...sel.options].some(o => o.value === val)) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        opt.dataset.dynamic = 'true';
+        if (numericSort) {
+            const targetNum = parseFloat(val);
+            const insertBefore = [...sel.options].find(o => o.value !== '' && parseFloat(o.value) > targetNum);
+            if (insertBefore) sel.insertBefore(opt, insertBefore);
+            else sel.appendChild(opt);
+        } else {
+            sel.appendChild(opt);
+        }
+    }
+    sel.value = val;
+}
+
 const Modals = {
     _savedScroll: 0,
     _lockScroll() {},
@@ -16,7 +44,7 @@ const Modals = {
         const rating = coaster.rating || 0;
         const ratingPercent = (rating / 10) * 100;
         const ratingColor = Utils.getRatingColor(rating);
-        const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : 'status-defunct';
+        const statusClass = coaster.status === 'Operating' ? 'status-operating' : coaster.status === 'SBNO' ? 'status-sbno' : coaster.status === 'Defunct' ? 'status-defunct' : 'status-unknown';
         
         content.innerHTML = `
             <div class="detail-modal-grid">
@@ -34,8 +62,11 @@ const Modals = {
             </div>
             ${coaster.comments ? `<div class="comments-section"><div class="comments-label">Comments</div><div class="comments-text">${Utils.escapeHtml(coaster.comments)}</div></div>` : ''}
         `;
-        Utils.getElement('editCoasterBtn').style.display = '';
-        Utils.getElement('deleteCoasterBtn').style.display = '';
+        const editable = typeof isCurrentYearEditable === 'function' ? isCurrentYearEditable() : true;
+        Utils.getElement('editCoasterBtn').style.display = editable ? '' : 'none';
+        Utils.getElement('deleteCoasterBtn').style.display = editable ? '' : 'none';
+        const actionsEl = modal.querySelector('.modal-actions');
+        if (actionsEl) actionsEl.style.display = editable ? '' : 'none';
         modal.classList.add('active');
         this._lockScroll();
     },
@@ -45,7 +76,12 @@ const Modals = {
         this._unlockScroll();
     },
     showAddCoaster() {
+        if (typeof isCurrentYearEditable === 'function' && !isCurrentYearEditable()) {
+            alert(`Historical year (${currentYearStr}) is read-only. Switch to ${getLatestActiveYearStr()} to add credits.`);
+            return;
+        }
         AppState.editing = null;
+        ['openingYear', 'lastRide', 'rating'].forEach(clearDynamicOptions);
         DOM.populateRankingSelect('ranking');
         Utils.getElement('addModalTitle').textContent = 'Add New Credit';
         Utils.getElement('coasterForm').reset();
@@ -53,8 +89,7 @@ const Modals = {
         ['rideName', 'parkName', 'manufacturer', 'category', 'type', 'openingYear', 'lastRide'].forEach(id => {
             Utils.getElement(id).disabled = false;
         });
-        const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-        Utils.getElement('ranking').disabled = parseInt(currentYearStr) !== latestYear;
+        Utils.getElement('ranking').disabled = !isCurrentYearEditable();
         Utils.getElement('newCredit').closest('.form-group').style.display = '';
         const modal = Utils.getElement('addCoasterModal');
         modal.classList.add('active');
@@ -66,6 +101,10 @@ const Modals = {
     },
     editCoasterDetails() {
         if (!AppState.editing) return;
+        if (typeof isCurrentYearEditable === 'function' && !isCurrentYearEditable()) {
+            alert(`Historical year (${currentYearStr}) is read-only. Switch to ${getLatestActiveYearStr()} to edit credits.`);
+            return;
+        }
         const coaster = AppState.editing;
         this.closeDetail();
         AppState.editing = coaster;
@@ -77,30 +116,21 @@ const Modals = {
         Utils.getElement('category').value = coaster.category || '';
         Utils.getElement('type').value = coaster.type || '';
 
-        const openYearSelect = Utils.getElement('openingYear');
-        const yearVal = coaster.openingYear || '';
-        if (yearVal && ![...openYearSelect.options].some(o => o.value === yearVal)) {
-            const customOpt = document.createElement('option');
-            customOpt.value = yearVal;
-            customOpt.textContent = yearVal;
-            openYearSelect.appendChild(customOpt);
-        }
-        openYearSelect.value = yearVal;
-
-        Utils.getElement('lastRide').value = coaster.lastRide || '';
+        setSelectWithDynamicOption('openingYear', coaster.openingYear || '', false);
+        setSelectWithDynamicOption('lastRide', coaster.lastRide || '', false);
         Utils.getElement('status').value = coaster.status || '';
-        Utils.getElement('rating').value = coaster.rating > 0 ? coaster.rating.toFixed(2) : '';
+        const ratingStr = coaster.rating > 0 ? coaster.rating.toFixed(2) : '';
+        setSelectWithDynamicOption('rating', ratingStr, true);
         Utils.getElement('ranking').value = coaster.ranking > 0 ? String(coaster.ranking) : '';
         Utils.getElement('newCredit').checked = Boolean(coaster.newCredit);
         Utils.getElement('comments').value = coaster.comments || '';
         Utils.getElement('charCount').textContent = `${(coaster.comments || '').length} / 350`;
-        
+
         ['rideName', 'parkName', 'manufacturer', 'category', 'type', 'openingYear', 'lastRide'].forEach(id => {
             Utils.getElement(id).disabled = false;
         });
-        
-        const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-        Utils.getElement('ranking').disabled = parseInt(currentYearStr) !== latestYear;
+
+        Utils.getElement('ranking').disabled = !isCurrentYearEditable();
         Utils.getElement('newCredit').closest('.form-group').style.display = '';
         Utils.getElement('addCoasterModal').classList.add('active');
     }
@@ -116,35 +146,56 @@ const Forms = {
     },
     async handleSubmit(e) {
         e.preventDefault();
-        
+        if (typeof isCurrentYearEditable === 'function' && !isCurrentYearEditable()) {
+            alert(`Historical year (${currentYearStr}) is read-only.`);
+            Modals.closeAddCoaster();
+            return;
+        }
+
+        const trimmedRide = Utils.getElement('rideName').value.trim();
+        const trimmedPark = Utils.getElement('parkName').value.trim();
+        if (!trimmedRide || !trimmedPark) {
+            alert("Ride Name and Park cannot be blank.");
+            return;
+        }
+
         let id = "";
-        if (AppState.editing) {
+        const isEditing = Boolean(AppState.editing);
+        if (isEditing) {
             id = AppState.editing.id;
         } else {
-            const ride = Utils.getElement('rideName').value;
-            const park = Utils.getElement('parkName').value;
-            const baseId = `${park}_${ride}`.toLowerCase().replace(/[^a-z0-9]/g, '_');
-            
+            const baseId = `${trimmedPark}_${trimmedRide}`.toLowerCase().replace(/[^a-z0-9]/g, '_');
             id = baseId;
             const yearKey = `logs_${currentYearStr}`;
             const currentLogs = userProfile[yearKey] || {};
-            
+
             if (currentLogs[id]) {
                 alert("This ride is already logged for this year.");
                 return;
             }
         }
-        
+
+        const existingMaster = masterCoasters[id] || {};
+        const formMfr = Utils.getElement('manufacturer').value.trim();
+        const formCat = Utils.getElement('category').value;
+        const formType = Utils.getElement('type').value.trim();
+        const formOpening = Utils.getElement('openingYear').value;
+        const formLastRide = Utils.getElement('lastRide').value;
+        const formStatus = Utils.getElement('status').value;
+
+        // On Add of an existing master ride, blank optional fields inherit historical metadata instead of wiping it
+        const pick = (val, fallback) => (!isEditing && !val && fallback) ? fallback : val;
+
         const submittedMetadata = {
-            ...(masterCoasters[id] || {}),
-            name: Utils.getElement('rideName').value.trim(),
-            park: Utils.getElement('parkName').value.trim(),
-            manufacturer: Utils.getElement('manufacturer').value.trim(),
-            category: Utils.getElement('category').value,
-            type: Utils.getElement('type').value,
-            openingYear: Utils.getElement('openingYear').value,
-            lastRide: Utils.getElement('lastRide').value,
-            status: Utils.getElement('status').value
+            ...existingMaster,
+            name: trimmedRide,
+            park: trimmedPark,
+            manufacturer: pick(formMfr, existingMaster.manufacturer || ''),
+            category: Utils.normalizeCategory(pick(formCat, existingMaster.category || '')),
+            type: pick(formType, existingMaster.type || ''),
+            openingYear: pick(formOpening, existingMaster.openingYear || ''),
+            lastRide: pick(formLastRide, existingMaster.lastRide || ''),
+            status: pick(formStatus, existingMaster.status || '')
         };
 
         masterCoasters[id] = submittedMetadata;
@@ -177,8 +228,7 @@ const Forms = {
         const yearKey = `logs_${currentYearStr}`;
         if (!userProfile[yearKey]) userProfile[yearKey] = {};
         
-        const latestYear = Math.max(...Object.keys(userProfile).filter(k => k.startsWith('logs_')).map(k => parseInt(k.replace('logs_', ''))));
-        const isCurrentYear = parseInt(currentYearStr) === latestYear;
+        const isCurrentYear = isCurrentYearEditable();
         const oldRank = AppState.editing && userProfile[yearKey][id] ? (userProfile[yearKey][id].ranking || 0) : 0;
         const newRank = isCurrentYear ? (parseInt(Utils.getElement('ranking').value) || 0) : oldRank;
         
@@ -234,7 +284,7 @@ const Tabs = {
         
         Render.renderActiveTab();
         if (tabName === 'spreadsheet') {
-            awaitingTablePaint: requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
                 if (typeof Render.spreadsheet === 'function' && !Utils.getElement('tableBody').children.length) {
                     Render.spreadsheet();
                 }

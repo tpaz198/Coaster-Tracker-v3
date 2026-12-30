@@ -1,16 +1,70 @@
-import { COLUMN_KEY_MAP, CANONICAL_CATEGORIES, AppState, Utils, DOM } from './state.js';
+import { STORAGE_KEY, getActualCurrentYear, cleanCoasterLabel, COLUMN_KEY_MAP, CANONICAL_CATEGORIES, AppState, Utils, DOM } from './state.js';
 import { ChartManager, GeneralStats, TopRankedStats, Chart, OverTimeChart } from './charts.js';
 
 // js/storage.js — Data Persistence, Year Rollover, Startup Sanitizer & Ranking Normalization
 
+const LocalStore = {
+    async getItem(key) {
+        if (typeof localforage !== 'undefined') {
+            try {
+                return await localforage.getItem(key);
+            } catch (err) {
+                console.warn('IndexedDB read failed, falling back to localStorage:', err);
+            }
+        }
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (err) {
+            return null;
+        }
+    },
+    async setItem(key, value) {
+        if (typeof localforage !== 'undefined') {
+            try {
+                await localforage.setItem(key, value);
+                return;
+            } catch (err) {
+                console.warn('IndexedDB write failed, falling back to localStorage:', err);
+            }
+        }
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+            console.error('localStorage write failed:', err);
+        }
+    }
+};
+
 function getLatestActiveYearStr() {
-    const years = Object.keys(userProfile)
-        .filter(k => k.startsWith('logs_'))
-        .map(k => parseInt(k.replace('logs_', '')));
-    return years.length > 0 ? Math.max(...years).toString() : ACTUAL_CURRENT_YEAR;
+    const years = Object.keys(userProfile || {})
+        .filter(k => /^logs_\d{4}$/.test(k))
+        .map(k => parseInt(k.slice(5), 10))
+        .filter(y => !isNaN(y));
+    const fallbackYear = typeof window.getActualCurrentYear === 'function' ? window.getActualCurrentYear() : getActualCurrentYear();
+    return years.length > 0 ? Math.max(...years).toString() : fallbackYear;
+}
+
+function isCurrentYearEditable() {
+    return String(currentYearStr) === String(getLatestActiveYearStr());
+}
+
+function syncReadOnlyControls() {
+    const editable = isCurrentYearEditable();
+    const addBtn = document.getElementById('addCoasterBtn');
+    if (addBtn) {
+        addBtn.disabled = !editable;
+        addBtn.title = editable
+            ? 'Add a new coaster credit for the current year'
+            : `Read-only historical year (${currentYearStr}) — switch to ${getLatestActiveYearStr()} to add credits`;
+    }
 }
 
 async function sanitizeProfileData() {
+    if (!window.masterLoadSucceeded || !masterCoasters || Object.keys(masterCoasters).length === 0) {
+        console.warn('Skipping profile sanitization because master_coasters.json did not load.');
+        return;
+    }
     let mutated = false;
 
     // 0. Normalize consolidated categories and fix known blank status on master & cached custom coasters
@@ -93,7 +147,7 @@ async function sanitizeProfileData() {
 
     if (mutated) {
         try {
-            await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
+            await LocalStore.setItem(STORAGE_KEY, userProfile);
         } catch (err) {
             console.error("Failed to persist sanitized profile", err);
         }
@@ -101,25 +155,30 @@ async function sanitizeProfileData() {
 }
 
 async function migrateProfileToCurrentYear() {
-    const actualYearInt = parseInt(ACTUAL_CURRENT_YEAR);
+    const actualYearStr = typeof window.getActualCurrentYear === 'function' ? window.getActualCurrentYear() : getActualCurrentYear();
+    window.ACTUAL_CURRENT_YEAR = actualYearStr;
+    const actualYearInt = parseInt(actualYearStr, 10);
     const latestYearStr = getLatestActiveYearStr();
-    const latestYearInt = parseInt(latestYearStr);
-    
+    const latestYearInt = parseInt(latestYearStr, 10);
+
     if (actualYearInt > latestYearInt && userProfile[`logs_${latestYearStr}`]) {
-        console.log(`Migrating data from ${latestYearStr} to ${ACTUAL_CURRENT_YEAR}...`);
-        userProfile[`logs_${ACTUAL_CURRENT_YEAR}`] = {};
+        console.log(`Migrating data from ${latestYearStr} to ${actualYearStr}...`);
+        userProfile[`logs_${actualYearStr}`] = {};
         const oldLogs = userProfile[`logs_${latestYearStr}`];
-        
+
         Object.keys(oldLogs).forEach(id => {
-            userProfile[`logs_${ACTUAL_CURRENT_YEAR}`][id] = {
+            if (!oldLogs[id] || typeof oldLogs[id] !== 'object') return;
+            userProfile[`logs_${actualYearStr}`][id] = {
                 ...oldLogs[id],
-                newCredit: false 
+                newCredit: false
             };
         });
-        
+
         setUnsavedChanges(true);
         await saveProfileToLocal();
+        return true;
     }
+    return false;
 }
 
 function getBaselineTotal() {
@@ -136,7 +195,7 @@ function setUnsavedChanges(state) {
 async function saveProfileToLocal() {
     setUnsavedChanges(true);
     try {
-        await localforage.setItem('thomasTrackerProfile_v3_eoy2026', userProfile);
+        await LocalStore.setItem(STORAGE_KEY, userProfile);
     } catch (err) {
         console.error("Failed to save to IndexedDB", err);
     }
@@ -155,9 +214,11 @@ function refreshDataForYear(year) {
         const log = logs[id];
 
         if (!master || !log || typeof log !== 'object') {
-            delete logs[id];
-            hasOrphans = true;
-            return; 
+            if (window.masterLoadSucceeded && Object.keys(masterCoasters).length > 0) {
+                delete logs[id];
+                hasOrphans = true;
+            }
+            return;
         }
         
         AppState.coasters.push({
@@ -170,7 +231,7 @@ function refreshDataForYear(year) {
             type: master.type || '',
             openingYear: master.openingYear ? String(master.openingYear) : '',
             lastRide: master.lastRide ? String(master.lastRide) : '',
-            status: master.status || 'Operating',
+            status: master.status || '',
             rating: typeof log.rating === 'number' ? log.rating : (parseFloat(log.rating) || 0),
             ranking: typeof log.ranking === 'number' ? log.ranking : (parseInt(log.ranking) || 0),
             weightedRanking: null,
@@ -183,6 +244,7 @@ function refreshDataForYear(year) {
     AppState.filtered = [...AppState.coasters];
     
     refreshDropdowns();
+    syncReadOnlyControls();
     Stats.updateCreditCount();
     Stats.updateAverageRating();
 
@@ -246,63 +308,20 @@ function refreshDropdowns() {
     DOM.populateSelectByFrequency('filterManufacturer', 'manufacturer', 'All Manufacturers');
     DOM.populateSelectByFrequency('filterCategory', 'category', 'All Categories');
     DOM.populateSelectByFrequency('filterType', 'type', 'All Types');
-    DOM.populateSelectByFrequency('statsContinent', 'continent', 'All Continents');
-    DOM.populateSelectByFrequency('statsPark', 'park', 'All Parks');
-    DOM.populateSelectByFrequency('statsManufacturer', 'manufacturer', 'All Manufacturers');
-    DOM.populateSelectByFrequency('statsCategory', 'category', 'All Categories');
-    DOM.populateSelectByFrequency('statsType', 'type', 'All Types');
-    DOM.populateSelectByFrequency('otContinent', 'continent', 'All Continents');
-    DOM.populateSelectByFrequency('otPark', 'park', 'All Parks');
-    DOM.populateSelectByFrequency('otManufacturer', 'manufacturer', 'All Manufacturers');
-    DOM.populateSelectByFrequency('otCategory', 'category', 'All Categories');
-    DOM.populateSelectByFrequency('otType', 'type', 'All Types');
+    DOM.populateSelectByFrequency('statsContinent', 'continent', 'All Continents', true);
+    DOM.populateSelectByFrequency('statsPark', 'park', 'All Parks', true);
+    DOM.populateSelectByFrequency('statsManufacturer', 'manufacturer', 'All Manufacturers', true);
+    DOM.populateSelectByFrequency('statsCategory', 'category', 'All Categories', true);
+    DOM.populateSelectByFrequency('statsType', 'type', 'All Types', true);
+    DOM.populateSelectByFrequency('otContinent', 'continent', 'All Continents', true);
+    DOM.populateSelectByFrequency('otPark', 'park', 'All Parks', true);
+    DOM.populateSelectByFrequency('otManufacturer', 'manufacturer', 'All Manufacturers', true);
+    DOM.populateSelectByFrequency('otCategory', 'category', 'All Categories', true);
+    DOM.populateSelectByFrequency('otType', 'type', 'All Types', true);
     
     const existingCats = Object.values(masterCoasters).map(c => c.category).filter(Boolean);
     const extraCats = [...new Set(existingCats.filter(c => !CANONICAL_CATEGORIES.includes(c)))].sort();
     DOM.populateSelect('category', [...CANONICAL_CATEGORIES, ...extraCats], 'Select Category');
-}
-
-function cleanCoasterLabel(value, field) {
-    if (!['Category', 'Type', 'category', 'type'].includes(field)) return value;
-    let cleaned = value;
-    if (cleaned.endsWith(' Coaster')) cleaned = cleaned.slice(0, -8);
-    if (cleaned === 'Hypercoaster') cleaned = 'Hyper';
-    return cleaned;
-}
-
-function applyExportStyles(chartInstance, fs) {
-    if (chartInstance.options.plugins?.title) {
-        chartInstance.options.plugins.title.color = '#000000';
-        if (chartInstance.options.plugins.title.font) chartInstance.options.plugins.title.font.size = fs.title;
-    }
-    if (chartInstance.options.scales?.y?.title) {
-        chartInstance.options.scales.y.title.color = '#000000';
-        if (chartInstance.options.scales.y.title.font) chartInstance.options.scales.y.title.font.size = fs.yTitle;
-    }
-    if (chartInstance.options.scales?.y?.ticks) {
-        chartInstance.options.scales.y.ticks.color = '#000000';
-        if (chartInstance.options.scales.y.ticks.font) chartInstance.options.scales.y.ticks.font.size = fs.yTicks;
-    }
-    if (chartInstance.options.scales?.y?.grid) {
-        chartInstance.options.scales.y.grid.color = '#808080';
-    }
-    if (chartInstance.options.scales?.x?.ticks) {
-        chartInstance.options.scales.x.ticks.color = '#000000';
-        if (chartInstance.options.scales.x.ticks.font) chartInstance.options.scales.x.ticks.font.size = fs.xTicks;
-    }
-    if (chartInstance.options.scales?.x?.grid) {
-        chartInstance.options.scales.x.grid.color = '#808080';
-    }
-    if (chartInstance.options.scales?.x?.title) {
-        chartInstance.options.scales.x.title.color = '#000000';
-        if (chartInstance.options.scales.x.title.font) chartInstance.options.scales.x.title.font.size = fs.xTitle || fs.yTitle;
-    }
-    if (chartInstance.options.plugins?.legend?.labels) {
-        chartInstance.options.plugins.legend.labels.color = '#000000';
-        if (chartInstance.options.plugins.legend.labels.font && fs.legend) {
-            chartInstance.options.plugins.legend.labels.font.size = fs.legend;
-        }
-    }
 }
 
 function updateCascadingFilters(parkId, mfrId, catId, typeId, statusId, continentId = null) {
@@ -401,5 +420,5 @@ async function fetchWithRetry(url, retries = 3, delay = 1000) {
     }
 }
 
-Object.assign(window, { getLatestActiveYearStr, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, applyExportStyles, updateCascadingFilters, fetchWithRetry });
-export { getLatestActiveYearStr, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, applyExportStyles, updateCascadingFilters, fetchWithRetry };
+Object.assign(window, { LocalStore, getLatestActiveYearStr, isCurrentYearEditable, syncReadOnlyControls, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, updateCascadingFilters, fetchWithRetry });
+export { LocalStore, getLatestActiveYearStr, isCurrentYearEditable, syncReadOnlyControls, sanitizeProfileData, migrateProfileToCurrentYear, getBaselineTotal, setUnsavedChanges, saveProfileToLocal, refreshDataForYear, recalculateWeightedRankings, normalizeRankings, adjustRankings, refreshDropdowns, cleanCoasterLabel, updateCascadingFilters, fetchWithRetry };
