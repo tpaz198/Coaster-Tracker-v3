@@ -265,7 +265,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
         cutout: isDonut ? '38%' : undefined,
         layout: isDonut
             ? { padding: { top: 12, right: 24, bottom: 16, left: 24 } }
-            : { padding: { top: 14, right: hasHorizBarValues ? 36 : 28, bottom: 12, left: 16 } },
+            : { padding: { top: 14, right: hasHorizBarValues ? 56 : 28, bottom: 12, left: 16 } },
         plugins: {
             legend: {
                 display: isDonut,
@@ -280,17 +280,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 }
             },
             horizontalBarValues: hasHorizBarValues
-                ? {
-                    display: true,
-                    insideColor: '#ffffff',
-                    outsideColor: EXPORT_THEME.titleColor,
-                    boxFill: 'rgba(11, 14, 20, 0.84)',
-                    boxBorder: 'rgba(255, 255, 255, 0.45)',
-                    boxBorderWidth: 1.8,
-                    boxRadius: 10,
-                    fontSize: 25,
-                    offset: 12
-                }
+                ? { display: true, color: EXPORT_THEME.titleColor, fontSize: 25, offset: 14 }
                 : { display: false },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),

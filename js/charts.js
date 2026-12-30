@@ -19,58 +19,14 @@ const horizontalBarValuePlugin = {
 
         ctx.save();
         ctx.font = `700 ${fontSize}px ${fontFamily}`;
+        ctx.fillStyle = cfg.color || cfg.outsideColor || '#f8fafc';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 0;
-
         meta.data.forEach((bar, i) => {
             const val = data[i];
             if (val === null || val === undefined) return;
-            const text = String(val);
-            const barLeft = Math.min(bar.base, bar.x);
             const barRight = Math.max(bar.base, bar.x);
-            const barWidth = barRight - barLeft;
-            const textWidth = ctx.measureText(text).width;
-
-            const padX = cfg.boxPadX ?? Math.max(8, Math.round(fontSize * 0.52));
-            const padY = cfg.boxPadY ?? Math.max(4, Math.round(fontSize * 0.28));
-            const boxW = textWidth + padX * 2;
-            const boxH = fontSize + padY * 2;
-            const radius = cfg.boxRadius ?? Math.min(8, Math.round(boxH * 0.36));
-
-            if (barWidth >= boxW + 8) {
-                const cx = (barLeft + barRight) / 2;
-                const cy = bar.y;
-                const bx = cx - boxW / 2;
-                const by = cy - boxH / 2;
-
-                ctx.beginPath();
-                if (typeof ctx.roundRect === 'function') {
-                    ctx.roundRect(bx, by, boxW, boxH, radius);
-                } else {
-                    ctx.moveTo(bx + radius, by);
-                    ctx.arcTo(bx + boxW, by, bx + boxW, by + boxH, radius);
-                    ctx.arcTo(bx + boxW, by + boxH, bx, by + boxH, radius);
-                    ctx.arcTo(bx, by + boxH, bx, by, radius);
-                    ctx.arcTo(bx, by, bx + boxW, by, radius);
-                    ctx.closePath();
-                }
-                ctx.fillStyle = cfg.boxFill || 'rgba(11, 14, 20, 0.84)';
-                ctx.fill();
-                ctx.lineWidth = cfg.boxBorderWidth || 1.4;
-                ctx.strokeStyle = cfg.boxBorder || 'rgba(255, 255, 255, 0.42)';
-                ctx.stroke();
-
-                ctx.textAlign = 'center';
-                ctx.fillStyle = cfg.insideColor || '#ffffff';
-                ctx.fillText(text, cx, cy + 0.5);
-            } else {
-                ctx.textAlign = 'left';
-                ctx.fillStyle = cfg.outsideColor || cfg.color || '#f8fafc';
-                ctx.fillText(text, barRight + (cfg.offset || 8), bar.y);
-            }
+            ctx.fillText(String(val), barRight + (cfg.offset || 8), bar.y);
         });
         ctx.restore();
     }
@@ -264,17 +220,12 @@ const ChartManager = {
                 responsive: true,
                 maintainAspectRatio: false,
                 aspectRatio: 16 / 9,
-                layout: { padding: { right: 16 } },
+                layout: { padding: { right: 24 } },
                 plugins: {
                     legend: { display: false },
                     horizontalBarValues: {
                         display: true,
-                        insideColor: '#ffffff',
-                        outsideColor: textColor,
-                        boxFill: 'rgba(11, 14, 20, 0.84)',
-                        boxBorder: 'rgba(255, 255, 255, 0.42)',
-                        boxBorderWidth: 1.4,
-                        boxRadius: 6,
+                        color: textColor,
                         fontSize: Math.max(14, fs.ticks),
                         offset: 8
                     },
@@ -306,7 +257,7 @@ const ChartManager = {
                 scales: {
                     x: {
                         beginAtZero: true,
-                        grace: '6%',
+                        grace: '12%',
                         grid: { color: borderColor },
                         title: {
                             display: true,
@@ -404,8 +355,7 @@ const ChartManager = {
         chart.options.plugins.title.color = textColor;
         chart.options.plugins.title.font.size = fs.title;
         if (chart.options.plugins.horizontalBarValues) {
-            chart.options.plugins.horizontalBarValues.insideColor = '#ffffff';
-            chart.options.plugins.horizontalBarValues.outsideColor = textColor;
+            chart.options.plugins.horizontalBarValues.color = textColor;
             chart.options.plugins.horizontalBarValues.fontSize = Math.max(14, fs.ticks);
         }
         chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
