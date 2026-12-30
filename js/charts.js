@@ -26,17 +26,38 @@ const horizontalBarValuePlugin = {
             const barWidth = barRight - barLeft;
             const textWidth = ctx.measureText(text).width;
 
-            if (barWidth >= textWidth + 10) {
+            const padX = cfg.boxPadX ?? Math.max(7, Math.round(fontSize * 0.48));
+            const padY = cfg.boxPadY ?? Math.max(3, Math.round(fontSize * 0.24));
+            const boxW = textWidth + padX * 2;
+            const boxH = fontSize + padY * 2;
+            const radius = cfg.boxRadius ?? Math.min(8, Math.round(boxH * 0.34));
+
+            if (barWidth >= boxW + 8) {
+                const cx = (barLeft + barRight) / 2;
+                const cy = bar.y;
+                const bx = cx - boxW / 2;
+                const by = cy - boxH / 2;
+
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') {
+                    ctx.roundRect(bx, by, boxW, boxH, radius);
+                } else {
+                    ctx.moveTo(bx + radius, by);
+                    ctx.arcTo(bx + boxW, by, bx + boxW, by + boxH, radius);
+                    ctx.arcTo(bx + boxW, by + boxH, bx, by + boxH, radius);
+                    ctx.arcTo(bx, by + boxH, bx, by, radius);
+                    ctx.arcTo(bx, by, bx + boxW, by, radius);
+                    ctx.closePath();
+                }
+                ctx.fillStyle = cfg.boxFill || 'rgba(11, 14, 20, 0.76)';
+                ctx.fill();
+                ctx.lineWidth = cfg.boxBorderWidth || 1.25;
+                ctx.strokeStyle = cfg.boxBorder || 'rgba(255, 255, 255, 0.30)';
+                ctx.stroke();
+
                 ctx.textAlign = 'center';
                 ctx.fillStyle = cfg.insideColor || '#ffffff';
-                ctx.shadowColor = 'rgba(6, 16, 31, 0.55)';
-                ctx.shadowBlur = 4;
-                ctx.shadowOffsetX = 0;
-                ctx.shadowOffsetY = 1;
-                ctx.fillText(text, (barLeft + barRight) / 2, bar.y);
-                ctx.shadowColor = 'transparent';
-                ctx.shadowBlur = 0;
-                ctx.shadowOffsetY = 0;
+                ctx.fillText(text, cx, cy + 0.5);
             } else {
                 ctx.textAlign = 'left';
                 ctx.fillStyle = cfg.outsideColor || cfg.color || '#f8fafc';
@@ -445,6 +466,7 @@ const ChartManager = {
 const GeneralStats = {
     instance: null,
     newCreditsInstance: null,
+    scoreDistributionInstance: null,
     mfrBreakdownInstance: null,
     newMfrBreakdownInstance: null,
     parkBreakdownInstance: null,
@@ -510,6 +532,57 @@ const GeneralStats = {
                 scales: {
                     y: { beginAtZero: true, grid: { color: borderColor }, title: { display: true, text: 'New Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor }, ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor } },
                     x: { grid: { display: false }, ticks: { font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '600' }, color: tickColor } }
+                }
+            }
+        });
+
+        const ctxScoreDist = Utils.getElement('scoreDistributionChart').getContext('2d');
+        this.scoreDistributionInstance = new window.ChartJS(ctxScoreDist, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Credits',
+                    data: [],
+                    backgroundColor: [],
+                    borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                aspectRatio: 16 / 9,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Credit Score Distribution', font: { family: ChartManager.FONT_FAMILY, size: fs.title, weight: 'bold' }, color: textColor },
+                    tooltip: {
+                        ...ChartManager.TOOLTIP_STYLE,
+                        titleFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipTitle },
+                        bodyFont: { family: ChartManager.FONT_FAMILY, size: fs.tooltipBody },
+                        callbacks: {
+                            title: (items) => items.length ? `Rating Bin: ${items[0].label}` : '',
+                            label: (context) => {
+                                const count = context.parsed.y || 0;
+                                const total = (context.dataset.data || []).reduce((a, b) => a + b, 0);
+                                const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+                                return `Credits: ${count} (${pct}%)`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: borderColor },
+                        title: { display: true, text: 'Credits', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor },
+                        ticks: { precision: 0, font: { family: ChartManager.FONT_FAMILY, size: fs.ticks, weight: '500' }, color: tickColor }
+                    },
+                    x: {
+                        grid: { display: false },
+                        title: { display: true, text: 'Rating', font: { family: ChartManager.FONT_FAMILY, size: fs.axisTitle, weight: 'bold' }, color: axisTitleColor },
+                        ticks: { autoSkip: false, maxRotation: 45, minRotation: 45, font: { family: ChartManager.FONT_FAMILY, size: Math.max(11, fs.ticks - 4), weight: '600' }, color: tickColor }
+                    }
                 }
             }
         });
@@ -642,6 +715,9 @@ const GeneralStats = {
         const parkCounts = {}, newParkCounts = {};
         const catCounts = {}, newCatCounts = {};
         const continentCounts = {}, statusCounts = {};
+        const scoreBinCounts = {};
+        let minScoreStep = Infinity;
+        let maxScoreStep = -Infinity;
         const activeEntries = [];
         const scatterData = [];
 
@@ -671,12 +747,37 @@ const GeneralStats = {
                 newCatCounts[cat] = (newCatCounts[cat] || 0) + 1;
             }
 
+            if (log.rating > 0) {
+                const step = Math.floor((log.rating + 1e-9) * 4);
+                scoreBinCounts[step] = (scoreBinCounts[step] || 0) + 1;
+                if (step < minScoreStep) minScoreStep = step;
+                if (step > maxScoreStep) maxScoreStep = step;
+            }
+
             const yearInt = parseInt(master.openingYear, 10);
             if (!isNaN(yearInt) && log.rating > 0) {
                 const transformedX = Math.max(1, baseYear - yearInt);
                 scatterData.push({ x: transformedX, y: log.rating, name: master.name, rawYear: yearInt });
             }
         });
+
+        const scoreLabels = [];
+        const scoreData = [];
+        const scoreColors = [];
+        if (minScoreStep <= maxScoreStep) {
+            for (let step = minScoreStep; step <= maxScoreStep; step++) {
+                const binVal = step / 4;
+                scoreLabels.push(Number.isInteger(binVal) ? String(binVal) : binVal.toFixed(2).replace(/0$/, ''));
+                scoreData.push(scoreBinCounts[step] || 0);
+                scoreColors.push(Utils.getRatingColor(binVal));
+            }
+        }
+        if (this.scoreDistributionInstance) {
+            this.scoreDistributionInstance.data.labels = scoreLabels;
+            this.scoreDistributionInstance.data.datasets[0].data = scoreData;
+            this.scoreDistributionInstance.data.datasets[0].backgroundColor = scoreColors;
+            this.scoreDistributionInstance.options.plugins.title.text = `Credit Score Distribution (As of ${currentYearStr})`;
+        }
 
         ChartManager.updateBreakdownBarChart(
             this.mfrBreakdownInstance,
@@ -742,7 +843,7 @@ const GeneralStats = {
         this.ratingAgeCorrInstance.data.datasets[0].pointHoverBorderColor = '#ffffff';
         this.ratingAgeCorrInstance.options.plugins.title.text = `Rating vs. Age Correlation As Of ${currentYearStr}`;
 
-        [this.instance, this.newCreditsInstance, this.ageDistributionInstance, this.ratingAgeCorrInstance].forEach(chart => {
+        [this.instance, this.newCreditsInstance, this.scoreDistributionInstance, this.ageDistributionInstance, this.ratingAgeCorrInstance].filter(Boolean).forEach(chart => {
             chart.options.plugins.title.color = textColor;
             if (chart.options.plugins?.title?.font) chart.options.plugins.title.font.size = fs.title;
             if (chart.options.plugins?.tooltip?.titleFont) chart.options.plugins.tooltip.titleFont.size = fs.tooltipTitle;
@@ -771,9 +872,15 @@ const GeneralStats = {
             }
         });
 
+        if (this.scoreDistributionInstance) {
+            this.scoreDistributionInstance.options.scales.x.ticks.autoSkip = tokens.isMobile;
+            this.scoreDistributionInstance.options.scales.x.ticks.font.size = tokens.isMobile ? 11 : Math.max(12, fs.ticks - 4);
+        }
+
         [
             this.instance,
             this.newCreditsInstance,
+            this.scoreDistributionInstance,
             this.mfrBreakdownInstance,
             this.newMfrBreakdownInstance,
             this.parkBreakdownInstance,
@@ -1105,7 +1212,7 @@ const Chart = {
 
             const isDefunct = master.status === 'Defunct';
             if (this.mode === 'rating' && log.rating > 0) {
-                candidates.push({ name: master.name, val: log.rating, isDefunct });
+                candidates.push({ name: master.name, val: log.rating, rating: log.rating, isDefunct });
             } else if (this.mode === 'ranking' && log.ranking > 0) {
                 let val = log.ranking;
                 if (this.useWeightedRanking) {
@@ -1114,7 +1221,7 @@ const Chart = {
                     const multiplier = yearTotal > 0 ? (currentTotal / yearTotal) : 1;
                     val = val * multiplier;
                 }
-                candidates.push({ name: master.name, val: val, isDefunct });
+                candidates.push({ name: master.name, val: val, rating: log.rating || 0, isDefunct });
             }
         });
 
@@ -1131,16 +1238,9 @@ const Chart = {
             ? dataPoints
             : dataPoints.map(v => [rankingYMax, v]);
 
-        const barColors = this.mode === 'rating'
-            ? candidates.map(c => Utils.getRatingColor(c.val))
-            : candidates.map((_, i) => {
-                const n = candidates.length;
-                const factor = n > 1 ? (i / (n - 1)) : 0;
-                const hue = Math.round(196 + (38 * factor));
-                const saturation = Math.round(92 - (12 * factor));
-                const lightness = Math.round(64 - (8 * factor));
-                return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-            });
+        const barColors = candidates.map(c =>
+            c.rating > 0 ? Utils.getRatingColor(c.rating) : '#64748b'
+        );
 
         const isDefunctFlags = candidates.map(c => Boolean(c.isDefunct));
         const hasDefunct = isDefunctFlags.some(Boolean);
@@ -1757,6 +1857,7 @@ const OverTimeChart = {
             [
                 GeneralStats.instance,
                 GeneralStats.newCreditsInstance,
+                GeneralStats.scoreDistributionInstance,
                 GeneralStats.mfrBreakdownInstance,
                 GeneralStats.newMfrBreakdownInstance,
                 GeneralStats.parkBreakdownInstance,

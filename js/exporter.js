@@ -150,6 +150,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
     const isDonut = chartType === 'doughnut';
     const isScatter = chartType === 'scatter';
     const isComparisonBar = chartInstance === Chart.instance;
+    const isScoreDist = chartInstance === GeneralStats.scoreDistributionInstance;
     const isHorizontalBar = chartType === 'bar' && srcOpts.indexAxis === 'y';
     const hasHorizBarValues = Boolean(srcOpts.plugins?.horizontalBarValues?.display);
 
@@ -279,7 +280,16 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 }
             },
             horizontalBarValues: hasHorizBarValues
-                ? { display: true, insideColor: '#ffffff', outsideColor: EXPORT_THEME.titleColor, fontSize: 25, offset: 12 }
+                ? {
+                    display: true,
+                    insideColor: '#ffffff',
+                    outsideColor: EXPORT_THEME.titleColor,
+                    boxFill: 'rgba(11, 14, 20, 0.78)',
+                    boxBorder: 'rgba(255, 255, 255, 0.35)',
+                    boxBorderWidth: 1.8,
+                    fontSize: 25,
+                    offset: 12
+                }
                 : { display: false },
             title: {
                 display: Boolean(srcOpts.plugins?.title?.display),
@@ -308,11 +318,13 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
             const isBreakdownY = hasHorizBarValues && axis === 'y';
             const tickFontSize = (isComparisonBar && axis === 'x')
                 ? 20
-                : isBreakdownY
-                    ? 27
-                    : (isHorizontalBar && axis === 'y')
-                        ? 22
-                        : (isLogX ? 22 : 24);
+                : (isScoreDist && axis === 'x')
+                    ? 18
+                    : isBreakdownY
+                        ? 27
+                        : (isHorizontalBar && axis === 'y')
+                            ? 22
+                            : (isLogX ? 22 : 24);
             const tickFontWeight = isBreakdownY ? '700' : '600';
             const showGrid = s.grid ? s.grid.display !== false : true;
 
@@ -357,7 +369,7 @@ async function renderChartToOffscreenCanvas(chartInstance, isOverTime = false) {
                 if (s.ticks.minRotation !== undefined) scaleCfg.ticks.minRotation = s.ticks.minRotation;
             }
 
-            if (isComparisonBar && axis === 'x') {
+            if ((isComparisonBar || isScoreDist) && axis === 'x') {
                 scaleCfg.ticks.autoSkip = false;
                 scaleCfg.ticks.maxRotation = 45;
                 scaleCfg.ticks.minRotation = 45;
@@ -505,6 +517,7 @@ async function downloadGeneralChartsZip() {
     const chartsToExport = [
         { instance: GeneralStats.instance, name: 'total-credits-over-time.png' },
         { instance: GeneralStats.newCreditsInstance, name: 'new-credits-per-year.png' },
+        { instance: GeneralStats.scoreDistributionInstance, name: 'credit-score-distribution.png' },
         { instance: GeneralStats.mfrBreakdownInstance, name: 'manufacturer-breakdown.png' },
         { instance: GeneralStats.newMfrBreakdownInstance, name: 'new-credit-manufacturer-breakdown.png' },
         { instance: GeneralStats.parkBreakdownInstance, name: 'park-breakdown.png' },
